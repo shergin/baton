@@ -35,7 +35,22 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = f"{ROOT}/swift/Tests/BatonTests/baton.json"
-MODULES = f"{ROOT}/.build/debug/Modules"
+
+
+
+def modules():
+    """The directory of the debug build's Swift modules. SwiftPM's native
+    build system keeps them in `Modules` under the binary path; Swift Build,
+    the default from Swift 6.4, keeps them beside the products."""
+    found = subprocess.run(["swift", "build", "--show-bin-path"], cwd=ROOT,
+                           capture_output=True, text=True)
+    path = found.stdout.strip() if found.returncode == 0 else f"{ROOT}/.build/debug"
+    if os.path.isdir(f"{path}/Modules"):
+        return f"{path}/Modules"
+    return path
+
+
+MODULES = modules()
 ARCHITECTURE = {"arm64": "arm64", "x86_64": "x86_64"}[platform.machine()]
 TARGET = f"{ARCHITECTURE}-apple-macos26.0"
 
@@ -130,7 +145,7 @@ def check(job):
 
 
 def main():
-    if not os.path.isdir(MODULES):
+    if not os.path.isdir(f"{MODULES}/Baton.swiftmodule"):
         sys.exit(f"hostile-name-sweep: no modules at {MODULES}; run a debug `swift build` first")
     compiler = batonc()
     positions = sys.argv[1:] or list(POSITIONS)
