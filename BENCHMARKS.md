@@ -30,6 +30,39 @@ Best ingest and best commit of the fixture at each release below.
   <img alt="Ingest and commit, best, from 0.1.0 through 0.6.0" src="benchmarks/charts/read-path.svg">
 </picture>
 
+## Unreleased, a base fragment's checks at the spread — 2026-11-29
+
+Revision: the working tree on top of `1a8b4c7`, the compiler's release
+build, Swift. Not from `BatonBenchmarks`: the generated source, counted
+with `wc -lc`. The figure is a property of the emitter, not of a machine.
+
+The fragment is `fragment CharacterStatus_character on Character {
+status species origin { name dimension } }` over
+`spec/tests/schema.graphql`, and one fragment of the dependent spreads it
+twice, once under `@defer` and once inside `... @alias(as:
+"caughtStatus") @catch`, with a query that spreads that fragment. Compiled
+as one target, the checks are declared on the fragment's lens; with the
+fragment in a base given by `--base`, they are declared in the
+dependent's shared file under `Bases`, and the base's lens carries none
+(`docs/decisions/a-target-spreads-its-bases-fragments.md`). Lines and
+bytes count the doc comment of each check and the newlines.
+
+| Measurement | Lines | Bytes |
+|---|---|---|
+| On the lens: `isPresent`, `fieldErrors` and the nested `Origin.fieldErrors` | 17 | 1,219 |
+| On the lens besides: `throwing` and `caught`, at the root and on `Origin` | 14 | 1,056 |
+| At the spread: the `nonisolated enum Bases` block | 23 | 1,327 |
+| At the spread: the block's own doc comment | 1 | 208 |
+| The two accessors that read the checks, one target | 10 | 549 |
+| The same two accessors, reading `Bases` | 8 | 485 |
+
+The block is the lens's three checks inside three enums, `Bases`, the
+fragment's and `Origin`'s: six lines more, and 108 bytes more after the
+deeper indent and without `@_spi(Generated) public`. It carries no
+`throwing` or `caught`, which the lens generates beside `fieldErrors`. A base's lens without
+checks costs every dependent that asks one block of its own, and the
+third reopening line of the decision is that sum across many dependents.
+
 ## Unreleased, a feed's ticks through the two doors — 2026-11-23
 
 Revision: the working tree on top of `7ce2144`, before `0f85afd`, whose

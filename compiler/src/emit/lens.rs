@@ -13,8 +13,9 @@
 //! would hide; the decide pass refuses one where a body spells it.
 
 use super::swift::{
-    Computed, LocalAlias, SwiftType, argument_expression, check_head, possible_types_reference,
-    scalar_type, slot_path, swift_literal, type_reference, variable_literal,
+    Computed, LocalAlias, SwiftType, argument_expression, base_check_head, base_checks_reference,
+    check_head, possible_types_reference, scalar_type, slot_path, swift_literal, type_reference,
+    variable_literal,
 };
 use super::writer::Writer;
 use crate::decide::{
@@ -344,6 +345,14 @@ fn spread_accessor(writer: &mut Writer, name: &str, read: &SpreadRead) {
 pub(super) fn spread_piece(read: &SpreadRead) -> SpreadPiece {
     let fragment = &read.fragment;
     let alias = LocalAlias::fragment(fragment, &[fragment]);
+    // What the spread asks of a base's fragment, whether its part arrived
+    // and its field errors, is read from the checks the target generates;
+    // what the fragment's own definition settles, from its lens.
+    let asked = if read.base {
+        base_checks_reference(fragment)
+    } else {
+        alias.to_string()
+    };
     let anchor = if read.binding.is_some() {
         "bound"
     } else {
@@ -357,20 +366,18 @@ pub(super) fn spread_piece(read: &SpreadRead) -> SpreadPiece {
                 guard_condition(guards).expect("a spread guard has conditions")
             }
             SpreadGuard::Test(test) => type_test(test),
-            SpreadGuard::Present => format!("{alias}.isPresent({anchor})"),
+            SpreadGuard::Present => format!("{asked}.isPresent({anchor})"),
             SpreadGuard::Satisfied => format!("{alias}.satisfied({anchor})"),
-            SpreadGuard::NoErrors => format!("{alias}.fieldErrors({anchor}).isEmpty"),
+            SpreadGuard::NoErrors => format!("{asked}.fieldErrors({anchor}).isEmpty"),
         })
         .collect();
-    // The body declares the alias only when it calls one of the fragment's
-    // checks, and a catch calls `fieldErrors`.
-    let checks = read.form == SpreadForm::Caught
-        || read.guards.iter().any(|guard| {
-            matches!(
-                guard,
-                SpreadGuard::Present | SpreadGuard::Satisfied | SpreadGuard::NoErrors
-            )
-        });
+    // The body declares the alias only when it calls one of the checks the
+    // fragment's lens declares, and a catch calls `fieldErrors`.
+    let checks = read.guards.iter().any(|guard| match guard {
+        SpreadGuard::Satisfied => true,
+        SpreadGuard::Present | SpreadGuard::NoErrors => !read.base,
+        SpreadGuard::Selects(_) | SpreadGuard::Test(_) => false,
+    }) || (read.form == SpreadForm::Caught && !read.base);
     let lens = SwiftType::named(fragment).optional_if(!guards.is_empty());
     let (swift_type, throws) = match read.form {
         SpreadForm::Caught => (lens.caught(), false),
@@ -421,7 +428,7 @@ pub(super) fn spread_piece(read: &SpreadRead) -> SpreadPiece {
         match &make {
             Some(make) => writer.push(format!("return {make}")),
             None => {
-                writer.push(format!("let errors = {alias}.fieldErrors({anchor})"));
+                writer.push(format!("let errors = {asked}.fieldErrors({anchor})"));
                 writer.push(format!(
                     "return errors.isEmpty ? .success(.init(anchor: {anchor}.entering())) : .failure(.init(errors))"
                 ));
@@ -915,6 +922,12 @@ fn error_line(writer: &mut Writer, line: &ErrorLine) {
             // A `do` keeps the alias and the binding to this spread, since
             // the body collects for every spread of the value.
             let alias = LocalAlias::fragment(&read.fragment, &[&read.fragment]);
+            // A base's value: the target generates the checks it reads.
+            let asked = if read.base {
+                base_checks_reference(&read.fragment)
+            } else {
+                alias.to_string()
+            };
             let anchor = if read.binding.is_some() {
                 "bound"
             } else {
@@ -926,16 +939,18 @@ fn error_line(writer: &mut Writer, line: &ErrorLine) {
                 .filter_map(|guard| match guard {
                     SpreadGuard::Selects(guards) => guard_condition(guards),
                     SpreadGuard::Test(test) => Some(type_test(test)),
-                    SpreadGuard::Present => Some(format!("{alias}.isPresent({anchor})")),
+                    SpreadGuard::Present => Some(format!("{asked}.isPresent({anchor})")),
                     SpreadGuard::Satisfied | SpreadGuard::NoErrors => None,
                 })
                 .collect();
             writer.block("do", |writer| {
-                alias.declare(writer);
+                if !read.base {
+                    alias.declare(writer);
+                }
                 if let Some(binding) = &read.binding {
                     writer.line(binding_line(binding));
                 }
-                let append = format!("errors.append(contentsOf: {alias}.fieldErrors({anchor}))");
+                let append = format!("errors.append(contentsOf: {asked}.fieldErrors({anchor}))");
                 if guards.is_empty() {
                     writer.line(append);
                 } else {
@@ -949,6 +964,16 @@ fn error_line(writer: &mut Writer, line: &ErrorLine) {
 /// `isPresent`: whether the fragment's own fields have arrived, for a
 /// spread under `@defer`.
 pub(super) fn is_present_function(writer: &mut Writer, checks: &[Guarded<SlotAccess>]) {
+    writer.doc("Whether the deferred part that carries this fragment has arrived.");
+    writer.line(format!(
+        "{} {{ {} }}",
+        check_head("isPresent", &SwiftType::named("Bool"), false),
+        is_present_expression(checks)
+    ));
+}
+
+/// Whether every field `checks` waits for has arrived.
+fn is_present_expression(checks: &[Guarded<SlotAccess>]) -> String {
     let checks: Vec<String> = checks
         .iter()
         .map(|check| {
@@ -959,16 +984,44 @@ pub(super) fn is_present_function(writer: &mut Writer, checks: &[Guarded<SlotAcc
             }
         })
         .collect();
-    let present = if checks.is_empty() {
+    if checks.is_empty() {
         "true".to_string()
     } else {
         checks.join(" && ")
-    };
-    writer.doc("Whether the deferred part that carries this fragment has arrived.");
-    writer.line(format!(
-        "{} {{ {present} }}",
-        check_head("isPresent", &SwiftType::named("Bool"), false)
-    ));
+    }
+}
+
+/// The checks the target generates for a base's fragment and for the
+/// lenses nested in it: an enum of the fragment's name, declared in
+/// `Bases`, with `isPresent` and `fieldErrors` as the fragment's lens
+/// would declare them had its base known that a spread asks. A lens nested
+/// in the fragment is an enum nested in its own, so a check names it as
+/// the lens's would.
+pub(super) fn base_checks(writer: &mut Writer, checks: &ReaderPlan) {
+    let head = format!("nonisolated enum {}", SwiftType::named(&checks.name));
+    writer.block(head, |writer| {
+        if let Some(present) = &checks.is_present {
+            writer.doc("Whether the deferred part that carries this fragment has arrived.");
+            writer.line(format!(
+                "{} {{ {} }}",
+                base_check_head("isPresent", &SwiftType::named("Bool")),
+                is_present_expression(present)
+            ));
+        }
+        if let Some(errors) = &checks.field_errors {
+            let returns = SwiftType::runtime("FieldError").array();
+            let head = base_check_head("fieldErrors", &returns);
+            writer.doc("The field errors in this selection, for a spread that catches them.");
+            if errors.is_empty() {
+                writer.line(format!("{head} {{ [] }}"));
+            } else {
+                field_errors_body(writer, head, errors, &returns);
+            }
+        }
+        for child in &checks.nested {
+            base_checks(writer, child);
+        }
+    });
 }
 
 /// A slot as a value: the static slot, or on an interface or union the

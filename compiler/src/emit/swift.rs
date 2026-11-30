@@ -322,6 +322,23 @@ pub(super) fn check_head(name: &str, returns: &SwiftType, throws: bool) -> Strin
     )
 }
 
+/// The head of a check the target generates for a base's fragment: the
+/// module's own, where a lens's is the runtime's interface for generated
+/// code.
+pub(super) fn base_check_head(name: &str, returns: &SwiftType) -> String {
+    format!(
+        "@MainActor static func {name}(_ anchor: {}) -> {returns}",
+        SwiftType::runtime("Anchor")
+    )
+}
+
+/// The checks the target generates for the base's fragment `fragment`,
+/// `Bases.CharacterStatus_character`: where a spread reads what it asks of
+/// the fragment and the fragment's base could not know to generate.
+pub(super) fn base_checks_reference(fragment: &str) -> String {
+    format!("Bases.{}", SwiftType::named(fragment))
+}
+
 /// A schema type's constant, `Types.Character`.
 pub(super) fn type_reference(type_name: &str) -> String {
     format!("Types.{}", type_constant(type_name))

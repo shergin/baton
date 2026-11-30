@@ -43,7 +43,7 @@ fragment HostileInlinePlurals_character on Character @inline @throwOnFieldError 
   # What the runtime's protocols give a generated type.
   hashValue: episode { id }
   # The shared enums.
-  Types: episode { id } Sites: episode { id } Guards: episode { id } AbstractSlots: episode { id }
+  Types: episode { id } Sites: episode { id } Guards: episode { id } AbstractSlots: episode { id } Bases: episode { id }
   schemaDigest: episode { id } format: episode { id } transient: episode { id }
   # The modules, and what the generated code spells from the standard library.
   Baton: episode { id } Swift: episode { id } Set: episode { id } Result: episode { id }

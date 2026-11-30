@@ -36,7 +36,7 @@ subscription HostileSubscriptionVariables(
   $hasIncremental: Boolean!, $isClientOnly: Boolean!, $cacheExpiration: Boolean!, $Action: Boolean!, $OptimisticResponse: Boolean!, $RawResponse: Boolean!, $hash: Boolean!,
   $commit: Boolean!, $callAsFunction: Boolean!, $Op: Boolean!, $variable: Boolean!, $payload: Boolean!,
   # The shared enums.
-  $Sites: Boolean!, $AbstractSlots: Boolean!, $schemaDigest: Boolean!, $format: Boolean!, $transient: Boolean!,
+  $Sites: Boolean!, $AbstractSlots: Boolean!, $Bases: Boolean!, $schemaDigest: Boolean!, $format: Boolean!, $transient: Boolean!,
   # The modules, and what the generated code spells from the standard library.
   $Swift: Boolean!, $Set: Boolean!, $Result: Boolean!, $Optional: Boolean!, $String: Boolean!,
   $Int: Boolean!, $Double: Boolean!, $Bool: Boolean!, $MainActor: Boolean!, $Hasher: Boolean!,
@@ -115,7 +115,7 @@ subscription HostileSubscriptionVariables(
       ... @include(if: $commit) { cursor } ... @include(if: $callAsFunction) { cursor }
       ... @include(if: $Op) { cursor } ... @include(if: $variable) { cursor } ... @include(if: $payload) { cursor }
       # The shared enums.
-      ... @include(if: $Sites) { cursor } ... @include(if: $AbstractSlots) { cursor }
+      ... @include(if: $Sites) { cursor } ... @include(if: $AbstractSlots) { cursor } ... @include(if: $Bases) { cursor }
       ... @include(if: $schemaDigest) { cursor } ... @include(if: $format) { cursor } ... @include(if: $transient) { cursor }
       # The modules, and what the generated code spells from the standard library.
       ... @include(if: $Swift) { cursor } ... @include(if: $Set) { cursor }

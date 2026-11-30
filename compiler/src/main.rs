@@ -470,16 +470,6 @@ fn compile_documents(options: &Options) -> Result<Compilation, DriverError> {
     if !errors.is_empty() {
         return Err(DriverError::Reported);
     }
-    let unbuilt = decide::unbuilt_base_spreads(&plan);
-    for spread in &unbuilt {
-        match &spread.origin {
-            Some(origin) => eprintln!("{}", diagnostics::at(origin, &documents, &spread.message)),
-            None => eprintln!("batonc: {}", spread.message),
-        }
-    }
-    if !unbuilt.is_empty() {
-        return Err(DriverError::Reported);
-    }
     let mut rendered: Vec<Rendered> = HOSTS
         .iter()
         .flat_map(|host| host.check(&documents, &plan))

@@ -29,7 +29,7 @@ query HostileVariables(
   $OptimisticResponse: ID!, $RawResponse: ID!, $hash: ID!, $commit: ID!, $callAsFunction: ID!, $Op: ID!,
   $variable: ID!, $payload: ID!,
   # The shared enums.
-  $Sites: ID!, $Guards: ID!, $AbstractSlots: ID!, $schemaDigest: ID!, $format: ID!, $transient: ID!,
+  $Sites: ID!, $Guards: ID!, $AbstractSlots: ID!, $Bases: ID!, $schemaDigest: ID!, $format: ID!, $transient: ID!,
   # The modules, and what the generated code spells from the standard library.
   $Swift: ID!, $Set: ID!, $Result: ID!, $Optional: ID!, $String: ID!, $Int: ID!, $Double: ID!,
   $Bool: ID!, $MainActor: ID!, $Hasher: ID!, $Sendable: ID!
@@ -56,7 +56,7 @@ query HostileVariables(
     $name, $document, $text, $plan, $errorBehavior, $throwsOnFieldError, $bubbles,
     $hasIncremental, $isClientOnly, $cacheExpiration, $Action, $OptimisticResponse, $RawResponse, $hash, $commit, $callAsFunction, $Op, $variable, $payload,
     # The shared enums.
-    $Sites, $Guards, $AbstractSlots, $schemaDigest, $format, $transient,
+    $Sites, $Guards, $AbstractSlots, $Bases, $schemaDigest, $format, $transient,
     # The modules, and what the generated code spells from the standard library.
     $Swift, $Set, $Result, $Optional, $String, $Int, $Double, $Bool, $MainActor, $Hasher,
     $Sendable

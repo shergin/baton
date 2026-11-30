@@ -186,6 +186,20 @@ fn a_host_in_another_package_imports_the_shared_objects() {
 }
 
 #[test]
+fn a_host_in_another_package_with_a_field_aliased_bases_and_no_bases_imports_no_bases_object() {
+    let output = emitted(
+        "Screen.kt",
+        Some("app.screens"),
+        "query Probe { character(id: \"1\") { id Bases: name } }",
+    );
+    let text = file(&output);
+    assert!(text.contains("val Bases: String?"), "{text}");
+    assert!(text.contains("\nimport app.generated.Slots\n"), "{text}");
+    assert!(!text.contains("import app.generated.Bases"), "{text}");
+    assert!(!output.shared.contains("object Bases"), "{}", output.shared);
+}
+
+#[test]
 fn a_host_in_the_shared_package_imports_only_the_runtime() {
     let output = emitted(
         "Screen.kt",
@@ -391,6 +405,7 @@ fn an_enum_value_spelled_like_the_undeclared_case_takes_an_underscore() {
         &BTreeMap::new(),
         &literal::Converters { types: &types },
         Some("app.generated"),
+        "",
     );
     assert!(text.contains(
         "data object UNDECLARED_ : Status { override val scalarText: String get() = \"UNDECLARED\" }"

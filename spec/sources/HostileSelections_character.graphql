@@ -68,7 +68,7 @@ fragment HostileSelections_character on Character {
   ... @alias(as: "hashValue") { name }
   # The shared enums.
   ... @alias(as: "Types") { name } ... @alias(as: "Sites") { name } ... @alias(as: "Guards") { name }
-  ... @alias(as: "AbstractSlots") { name } ... @alias(as: "schemaDigest") { name }
+  ... @alias(as: "AbstractSlots") { name } ... @alias(as: "Bases") { name } ... @alias(as: "schemaDigest") { name }
   ... @alias(as: "format") { name } ... @alias(as: "transient") { name }
   # The modules, and what the generated code spells from the standard library.
   ... @alias(as: "Baton") { name } ... @alias(as: "Swift") { name }

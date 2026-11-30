@@ -63,7 +63,7 @@ import baton.Subscription
       copy: name component1: name component2: name javaClass: name of: name scalarText: name
       Undeclared: name size: name keys: name values: name entries: name
       # The shared objects, and what they declare or spell.
-      Types: name AbstractSlots: name Sites: name Guards: name schemaDigest: name format: name
+      Types: name AbstractSlots: name Sites: name Bases: name Guards: name schemaDigest: name format: name
       transient: name baton: name MappedScalar: name
       # The runtime's names generated code spells.
       AbstractSlot: name Anchor: name ArgumentSite: name ConnectionCursor: name ConnectionPlan: name
@@ -136,7 +136,7 @@ fun KotlinScalars() {}
       javaClass: origin { id } of: origin { id } scalarText: origin { id } Undeclared: origin { id }
       size: origin { id } keys: origin { id } values: origin { id } entries: origin { id }
       # The shared objects, and what they declare or spell.
-      Types: origin { id } AbstractSlots: origin { id } Sites: origin { id } Guards: origin { id }
+      Types: origin { id } AbstractSlots: origin { id } Sites: origin { id } Bases: origin { id } Guards: origin { id }
       schemaDigest: origin { id } format: origin { id } transient: origin { id }
       baton: origin { id } MappedScalar: origin { id }
       # The runtime's names generated code spells.
@@ -249,7 +249,7 @@ fun KotlinLinks() {}
       ... @alias(as: "entries") { name }
       # The shared objects, and what they declare or spell.
       ... @alias(as: "Types") { name } ... @alias(as: "AbstractSlots") { name }
-      ... @alias(as: "Sites") { name } ... @alias(as: "Guards") { name }
+      ... @alias(as: "Sites") { name } ... @alias(as: "Bases") { name } ... @alias(as: "Guards") { name }
       ... @alias(as: "schemaDigest") { name } ... @alias(as: "format") { name }
       ... @alias(as: "transient") { name } ... @alias(as: "baton") { name }
       ... @alias(as: "MappedScalar") { name }
@@ -456,6 +456,7 @@ fun KotlinSpreadTarget() {}
       ... @alias(as: "Slots") { ...KotlinSpreadTarget_character }
       ... @alias(as: "AbstractSlots") { ...KotlinSpreadTarget_character }
       ... @alias(as: "Sites") { ...KotlinSpreadTarget_character }
+      ... @alias(as: "Bases") { ...KotlinSpreadTarget_character }
       ... @alias(as: "Guards") { ...KotlinSpreadTarget_character }
       ... @alias(as: "schemaDigest") { ...KotlinSpreadTarget_character }
       ... @alias(as: "format") { ...KotlinSpreadTarget_character }
@@ -602,8 +603,8 @@ fun KotlinCaughtTarget() {}
       copy: name component1: name component2: name javaClass: name of: name scalarText: name
       Undeclared: name size: name keys: name values: name entries: name
       # The shared objects, and what they declare or spell.
-      AbstractSlots: name Guards: name schemaDigest: name format: name transient: name baton: name
-      MappedScalar: name
+      AbstractSlots: name Bases: name Guards: name schemaDigest: name format: name transient: name
+      baton: name MappedScalar: name
       # The runtime's names generated code spells.
       AbstractSlot: name Anchor: name ArgumentSite: name ConnectionCursor: name ConnectionPlan: name
       ConnectionSlots: name Deletion: name Document: name DynamicKey: name Edit: name ErrorBehavior: name
@@ -679,7 +680,7 @@ fun KotlinBodies() {}
           of: totalCount scalarText: totalCount Undeclared: totalCount size: totalCount
           keys: totalCount values: totalCount entries: totalCount
           # The shared objects, and what they declare or spell.
-          AbstractSlots: totalCount Sites: totalCount Guards: totalCount schemaDigest: totalCount
+          AbstractSlots: totalCount Sites: totalCount Bases: totalCount Guards: totalCount schemaDigest: totalCount
           format: totalCount transient: totalCount baton: totalCount MappedScalar: totalCount
           # The runtime's names generated code spells.
           AbstractSlot: totalCount Anchor: totalCount ArgumentSite: totalCount
@@ -747,7 +748,7 @@ fun KotlinConnection() {}
           copy: name component1: name component2: name javaClass: name of: name scalarText: name
           Undeclared: name size: name keys: name values: name entries: name
           # The shared objects, and what they declare or spell.
-          AbstractSlots: name Sites: name Guards: name schemaDigest: name format: name
+          AbstractSlots: name Sites: name Bases: name Guards: name schemaDigest: name format: name
           transient: name baton: name MappedScalar: name
           # The runtime's names generated code spells.
           AbstractSlot: name Anchor: name ArgumentSite: name ConnectionCursor: name
@@ -803,7 +804,7 @@ fun KotlinRequired() {}
       copy: id component1: id component2: id javaClass: id of: id scalarText: id Undeclared: id
       size: id keys: id values: id entries: id
       # The shared objects, and what they declare or spell.
-      Sites: id Guards: id schemaDigest: id format: id transient: id baton: id MappedScalar: id
+      Sites: id Bases: id Guards: id schemaDigest: id format: id transient: id baton: id MappedScalar: id
       # The runtime's names generated code spells.
       AbstractSlot: id Anchor: id ArgumentSite: id ConnectionCursor: id ConnectionPlan: id
       ConnectionSlots: id Deletion: id Document: id DynamicKey: id Edit: id ErrorBehavior: id FieldError: id
@@ -870,7 +871,7 @@ fun KotlinAbstract() {}
       of: name @catch scalarText: name @catch Undeclared: name @catch size: name @catch
       keys: name @catch values: name @catch entries: name @catch
       # The shared objects, and what they declare or spell.
-      Types: name @catch AbstractSlots: name @catch Sites: name @catch Guards: name @catch
+      Types: name @catch AbstractSlots: name @catch Sites: name @catch Bases: name @catch Guards: name @catch
       schemaDigest: name @catch format: name @catch transient: name @catch baton: name @catch
       MappedScalar: name @catch
       # The runtime's names generated code spells.
@@ -983,7 +984,7 @@ fun KotlinCaught() {}
       entries: name @required(action: LOG)
       # The shared objects, and what they declare or spell.
       Types: name @required(action: LOG) AbstractSlots: name @required(action: LOG)
-      Sites: name @required(action: LOG) Guards: name @required(action: LOG)
+      Sites: name @required(action: LOG) Bases: name @required(action: LOG) Guards: name @required(action: LOG)
       schemaDigest: name @required(action: LOG) format: name @required(action: LOG)
       transient: name @required(action: LOG) baton: name @required(action: LOG)
       MappedScalar: name @required(action: LOG)
@@ -1064,7 +1065,7 @@ fun KotlinRequiredFields() {}
       $copy: ID! $component1: ID! $component2: ID! $javaClass: ID! $of: ID! $scalarText: ID!
       $Undeclared: ID! $size: ID! $keys: ID! $values: ID! $entries: ID!
       # The shared objects, and what they declare or spell.
-      $Types: ID! $Slots: ID! $AbstractSlots: ID! $Sites: ID! $Guards: ID! $schemaDigest: ID!
+      $Types: ID! $Slots: ID! $AbstractSlots: ID! $Sites: ID! $Bases: ID! $Guards: ID! $schemaDigest: ID!
       $format: ID! $transient: ID! $baton: ID! $MappedScalar: ID!
       # The runtime's names generated code spells.
       $AbstractSlot: ID! $Anchor: ID! $ArgumentSite: ID! $ConnectionCursor: ID! $ConnectionPlan: ID!
@@ -1083,7 +1084,7 @@ fun KotlinRequiredFields() {}
       $run: ID! $let: ID! $takeIf: ID! $map: ID! $lazy: ID! $listOf: ID! $mapOf: ID! $emptyList: ID!
       $emptyMap: ID! $mutableListOf: ID! $getOrThrow: ID! $success: ID! $failure: ID!
     ) @throwOnFieldError {
-      charactersByIds(ids: [$as, $break, $class, $continue, $do, $else, $false, $for, $fun, $if, $in, $interface, $is, $null, $object, $package, $return, $super, $this, $throw, $true, $try, $typealias, $typeof, $val, $var, $when, $while, $_, $by, $catch, $constructor, $delegate, $dynamic, $field, $file, $finally, $get, $import, $init, $param, $property, $receiver, $set, $setparam, $value, $where, $abstract, $actual, $annotation, $companion, $const, $crossinline, $data, $enum, $expect, $external, $final, $infix, $inline, $inner, $internal, $lateinit, $noinline, $open, $operator, $out, $override, $private, $protected, $public, $reified, $sealed, $suspend, $tailrec, $vararg, $context, $anchor, $recordID, $satisfied, $missingRequiredField, $fieldErrors, $isPresent, $throwing, $caught, $refetchable, $refetch, $connection, $nodes, $hasNext, $hasPrevious, $isLoadingNext, $isLoadingPrevious, $connectionID, $paged, $loadNext, $loadPrevious, $bound, $errors, $child, $missing, $other, $it, $element, $count, $optimistic, $text, $fields, $name, $document, $kind, $errorBehavior, $cacheExpirationSeconds, $throwsOnFieldError, $bubbles, $hasIncremental, $isClientOnly, $plan, $selection, $selection0, $Action, $OptimisticResponse, $RawResponse, $invoke, $commit, $variable, $payload, $copy, $component1, $component2, $javaClass, $of, $scalarText, $Undeclared, $size, $keys, $values, $entries, $Types, $Slots, $AbstractSlots, $Sites, $Guards, $schemaDigest, $format, $transient, $baton, $MappedScalar, $AbstractSlot, $Anchor, $ArgumentSite, $ConnectionCursor, $ConnectionPlan, $ConnectionSlots, $Deletion, $Document, $DynamicKey, $Edit, $ErrorBehavior, $FieldError, $FieldErrors, $Generated, $GeneratedEnum, $Guard, $InputObject, $KeyArgument, $KeyPart, $Lens, $LensList, $Lookup, $Members, $MutationAction, $MutationOperation, $OperationKind, $OperationType, $QueryType, $MutationType, $SubscriptionType, $PagedPlan, $PagedSlots, $Payload, $Plan, $PlanField, $QueryOperation, $Refetch, $Registry, $ScalarKind, $Selection, $Slot, $StorageKey, $SubscriptionOperation, $Transient, $TypeID, $Any, $Boolean, $Double, $Int, $List, $Long, $Map, $Pair, $Result, $String, $Unit, $Stable, $Immutable, $JvmName, $JvmField, $OptIn, $run, $let, $takeIf, $map, $lazy, $listOf, $mapOf, $emptyList, $emptyMap, $mutableListOf, $getOrThrow, $success, $failure]) { id name }
+      charactersByIds(ids: [$as, $break, $class, $continue, $do, $else, $false, $for, $fun, $if, $in, $interface, $is, $null, $object, $package, $return, $super, $this, $throw, $true, $try, $typealias, $typeof, $val, $var, $when, $while, $_, $by, $catch, $constructor, $delegate, $dynamic, $field, $file, $finally, $get, $import, $init, $param, $property, $receiver, $set, $setparam, $value, $where, $abstract, $actual, $annotation, $companion, $const, $crossinline, $data, $enum, $expect, $external, $final, $infix, $inline, $inner, $internal, $lateinit, $noinline, $open, $operator, $out, $override, $private, $protected, $public, $reified, $sealed, $suspend, $tailrec, $vararg, $context, $anchor, $recordID, $satisfied, $missingRequiredField, $fieldErrors, $isPresent, $throwing, $caught, $refetchable, $refetch, $connection, $nodes, $hasNext, $hasPrevious, $isLoadingNext, $isLoadingPrevious, $connectionID, $paged, $loadNext, $loadPrevious, $bound, $errors, $child, $missing, $other, $it, $element, $count, $optimistic, $text, $fields, $name, $document, $kind, $errorBehavior, $cacheExpirationSeconds, $throwsOnFieldError, $bubbles, $hasIncremental, $isClientOnly, $plan, $selection, $selection0, $Action, $OptimisticResponse, $RawResponse, $invoke, $commit, $variable, $payload, $copy, $component1, $component2, $javaClass, $of, $scalarText, $Undeclared, $size, $keys, $values, $entries, $Types, $Slots, $AbstractSlots, $Sites, $Bases, $Guards, $schemaDigest, $format, $transient, $baton, $MappedScalar, $AbstractSlot, $Anchor, $ArgumentSite, $ConnectionCursor, $ConnectionPlan, $ConnectionSlots, $Deletion, $Document, $DynamicKey, $Edit, $ErrorBehavior, $FieldError, $FieldErrors, $Generated, $GeneratedEnum, $Guard, $InputObject, $KeyArgument, $KeyPart, $Lens, $LensList, $Lookup, $Members, $MutationAction, $MutationOperation, $OperationKind, $OperationType, $QueryType, $MutationType, $SubscriptionType, $PagedPlan, $PagedSlots, $Payload, $Plan, $PlanField, $QueryOperation, $Refetch, $Registry, $ScalarKind, $Selection, $Slot, $StorageKey, $SubscriptionOperation, $Transient, $TypeID, $Any, $Boolean, $Double, $Int, $List, $Long, $Map, $Pair, $Result, $String, $Unit, $Stable, $Immutable, $JvmName, $JvmField, $OptIn, $run, $let, $takeIf, $map, $lazy, $listOf, $mapOf, $emptyList, $emptyMap, $mutableListOf, $getOrThrow, $success, $failure]) { id name }
     }
     """)
 fun KotlinVariables() {}
@@ -1133,7 +1134,7 @@ fun KotlinVariables() {}
       $scalarText: Boolean! $Undeclared: Boolean! $size: Boolean! $keys: Boolean! $values: Boolean!
       $entries: Boolean!
       # The shared objects, and what they declare or spell.
-      $Types: Boolean! $Slots: Boolean! $AbstractSlots: Boolean! $Sites: Boolean! $Guards: Boolean!
+      $Types: Boolean! $Slots: Boolean! $AbstractSlots: Boolean! $Sites: Boolean! $Bases: Boolean! $Guards: Boolean!
       $schemaDigest: Boolean! $format: Boolean! $transient: Boolean! $baton: Boolean!
       $MappedScalar: Boolean!
       # The runtime's names generated code spells.
@@ -1240,6 +1241,7 @@ fun KotlinVariables() {}
           # The shared objects, and what they declare or spell.
           ... @include(if: $Types) { name } ... @include(if: $Slots) { name }
           ... @include(if: $AbstractSlots) { name } ... @include(if: $Sites) { name }
+          ... @include(if: $Bases) { name }
           ... @include(if: $Guards) { name } ... @include(if: $schemaDigest) { name }
           ... @include(if: $format) { name } ... @include(if: $transient) { name }
           ... @include(if: $baton) { name } ... @include(if: $MappedScalar) { name }
@@ -1340,7 +1342,7 @@ fun KotlinNamesake() {}
       $scalarText: Boolean! $Undeclared: Boolean! $size: Boolean! $keys: Boolean! $values: Boolean!
       $entries: Boolean!
       # The shared objects, and what they declare or spell.
-      $Types: Boolean! $Slots: Boolean! $AbstractSlots: Boolean! $Sites: Boolean! $Guards: Boolean!
+      $Types: Boolean! $Slots: Boolean! $AbstractSlots: Boolean! $Sites: Boolean! $Bases: Boolean! $Guards: Boolean!
       $schemaDigest: Boolean! $format: Boolean! $transient: Boolean! $baton: Boolean!
       $MappedScalar: Boolean!
       # The runtime's names generated code spells.
@@ -1446,6 +1448,7 @@ fun KotlinNamesake() {}
           # The shared objects, and what they declare or spell.
           ... @include(if: $Types) { cursor } ... @include(if: $Slots) { cursor }
           ... @include(if: $AbstractSlots) { cursor } ... @include(if: $Sites) { cursor }
+          ... @include(if: $Bases) { cursor }
           ... @include(if: $Guards) { cursor } ... @include(if: $schemaDigest) { cursor }
           ... @include(if: $format) { cursor } ... @include(if: $transient) { cursor }
           ... @include(if: $baton) { cursor } ... @include(if: $MappedScalar) { cursor }
@@ -1592,7 +1595,7 @@ fun KotlinSubscriptionVariables() {}
       # The shared objects, and what they declare or spell.
       Types: {type: "Boolean", defaultValue: true} Slots: {type: "Boolean", defaultValue: true}
       AbstractSlots: {type: "Boolean", defaultValue: true}
-      Sites: {type: "Boolean", defaultValue: true} Guards: {type: "Boolean", defaultValue: true}
+      Sites: {type: "Boolean", defaultValue: true} Bases: {type: "Boolean", defaultValue: true} Guards: {type: "Boolean", defaultValue: true}
       schemaDigest: {type: "Boolean", defaultValue: true}
       format: {type: "Boolean", defaultValue: true} transient: {type: "Boolean", defaultValue: true}
       baton: {type: "Boolean", defaultValue: true}
@@ -1729,6 +1732,7 @@ fun KotlinSubscriptionVariables() {}
       # The shared objects, and what they declare or spell.
       ... @include(if: $Types) { name } ... @include(if: $Slots) { name }
       ... @include(if: $AbstractSlots) { name } ... @include(if: $Sites) { name }
+      ... @include(if: $Bases) { name }
       ... @include(if: $Guards) { name } ... @include(if: $schemaDigest) { name }
       ... @include(if: $format) { name } ... @include(if: $transient) { name }
       ... @include(if: $baton) { name } ... @include(if: $MappedScalar) { name }
@@ -1812,7 +1816,7 @@ fun KotlinArguments() {}
         copy: false component1: false component2: false javaClass: false of: false scalarText: false
         Undeclared: false size: false keys: false values: false entries: false
         # The shared objects, and what they declare or spell.
-        Types: false Slots: false AbstractSlots: false Sites: false Guards: false
+        Types: false Slots: false AbstractSlots: false Sites: false Bases: false Guards: false
         schemaDigest: false format: false transient: false baton: false MappedScalar: false
         # The runtime's names generated code spells.
         AbstractSlot: false Anchor: false ArgumentSite: false ConnectionCursor: false
@@ -1874,7 +1878,7 @@ fun KotlinArgumentSpread() {}
           copy: name component1: name component2: name javaClass: name of: name scalarText: name
           Undeclared: name size: name keys: name values: name entries: name
           # The shared objects, and what they declare or spell.
-          Types: name AbstractSlots: name Sites: name Guards: name schemaDigest: name format: name
+          Types: name AbstractSlots: name Sites: name Bases: name Guards: name schemaDigest: name format: name
           transient: name baton: name MappedScalar: name
           # The runtime's names generated code spells.
           AbstractSlot: name Anchor: name ArgumentSite: name ConnectionCursor: name
@@ -1939,7 +1943,7 @@ fun KotlinArgumentSpread() {}
         of: note { id } scalarText: note { id } Undeclared: note { id } size: note { id }
         keys: note { id } values: note { id } entries: note { id }
         # The shared objects, and what they declare or spell.
-        Types: note { id } AbstractSlots: note { id } Sites: note { id } Guards: note { id }
+        Types: note { id } AbstractSlots: note { id } Sites: note { id } Bases: note { id } Guards: note { id }
         schemaDigest: note { id } format: note { id } transient: note { id } baton: note { id }
         MappedScalar: note { id }
         # The runtime's names generated code spells.
@@ -2018,7 +2022,7 @@ fun KotlinArgumentSpread() {}
           Undeclared: episode { id } size: episode { id } keys: episode { id }
           values: episode { id } entries: episode { id }
           # The shared objects, and what they declare or spell.
-          Types: episode { id } AbstractSlots: episode { id } Sites: episode { id }
+          Types: episode { id } AbstractSlots: episode { id } Sites: episode { id } Bases: episode { id }
           Guards: episode { id } schemaDigest: episode { id } format: episode { id }
           transient: episode { id } baton: episode { id } MappedScalar: episode { id }
           # The runtime's names generated code spells.
@@ -2110,7 +2114,7 @@ fun KotlinInlineScalarsReach() {}
       copy: name component1: name component2: name javaClass: name of: name scalarText: name
       Undeclared: name size: name keys: name values: name entries: name
       # The shared objects, and what they declare or spell.
-      Types: name AbstractSlots: name Sites: name Guards: name schemaDigest: name format: name
+      Types: name AbstractSlots: name Sites: name Bases: name Guards: name schemaDigest: name format: name
       transient: name baton: name MappedScalar: name
     }
     """)
@@ -2227,7 +2231,7 @@ fun KotlinInlineLinksReach() {}
       javaClass: origin { id } of: origin { id } scalarText: origin { id } Undeclared: origin { id }
       size: origin { id } keys: origin { id } values: origin { id } entries: origin { id }
       # The shared objects, and what they declare or spell.
-      Types: origin { id } AbstractSlots: origin { id } Sites: origin { id } Guards: origin { id }
+      Types: origin { id } AbstractSlots: origin { id } Sites: origin { id } Bases: origin { id } Guards: origin { id }
       schemaDigest: origin { id } format: origin { id } transient: origin { id }
       baton: origin { id } MappedScalar: origin { id }
     }
@@ -2355,7 +2359,7 @@ fun KotlinInlinePluralsReach() {}
       Undeclared: episode { id } size: episode { id } keys: episode { id } values: episode { id }
       entries: episode { id }
       # The shared objects, and what they declare or spell.
-      Types: episode { id } AbstractSlots: episode { id } Sites: episode { id }
+      Types: episode { id } AbstractSlots: episode { id } Sites: episode { id } Bases: episode { id }
       Guards: episode { id } schemaDigest: episode { id } format: episode { id }
       transient: episode { id } baton: episode { id } MappedScalar: episode { id }
     }
@@ -2591,6 +2595,7 @@ fun KotlinInlineSpreadsReach() {}
       ... @alias(as: "Slots") { ...KotlinInlineSpreadTarget_character }
       ... @alias(as: "AbstractSlots") { ...KotlinInlineSpreadTarget_character }
       ... @alias(as: "Sites") { ...KotlinInlineSpreadTarget_character }
+      ... @alias(as: "Bases") { ...KotlinInlineSpreadTarget_character }
       ... @alias(as: "Guards") { ...KotlinInlineSpreadTarget_character }
       ... @alias(as: "schemaDigest") { ...KotlinInlineSpreadTarget_character }
       ... @alias(as: "format") { ...KotlinInlineSpreadTarget_character }

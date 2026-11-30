@@ -75,11 +75,22 @@ pub struct Shared {
     /// The root fields whose cells, keys and operations never reach the
     /// image, by the root type's name and the field's.
     pub transient_fields: BTreeSet<(String, String)>,
+    /// The checks the target's own spreads ask of its bases' fragments,
+    /// each a lens cut down to them: `isPresent` for a fragment a spread
+    /// defers, `fieldErrors` for one a spread catches or a value's errors
+    /// include. A base generates a check only where its own documents ask,
+    /// and cannot know what a target that depends on it asks.
+    pub base_checks: Vec<ReaderPlan>,
 }
 
 impl Shared {
     /// What the lenses, plans and builders of `program` use.
-    pub(super) fn collect(plan: &Plan, program: &Program, naming: &LanguageNaming) -> Shared {
+    pub(super) fn collect(
+        plan: &Plan,
+        program: &Program,
+        base_checks: Vec<ReaderPlan>,
+        naming: &LanguageNaming,
+    ) -> Shared {
         let mut shared = Shared {
             schema_digest: plan.schema_digest.clone(),
             root_names: plan.root_names.clone(),
@@ -120,6 +131,10 @@ impl Shared {
             shared.selection(&operation.normalization);
             shared.lens(&operation.data);
         }
+        for checks in &base_checks {
+            shared.lens(checks);
+        }
+        shared.base_checks = base_checks;
         shared
     }
 
@@ -336,6 +351,9 @@ impl Shared {
         }
         if !self.abstract_slots.is_empty() {
             module.declare_spelled(naming, Spelled::AbstractSlots);
+        }
+        if !self.base_checks.is_empty() {
+            module.declare_spelled(naming, Spelled::Bases);
         }
         for fragment in &plan.fragments {
             module.declare_written(

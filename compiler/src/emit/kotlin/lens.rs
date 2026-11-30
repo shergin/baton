@@ -467,6 +467,17 @@ impl Lenses<'_> {
         // through its companion, which a property can hide.
         let fragment = escape(&read.fragment);
         let checks = || hidden.reference(&read.fragment);
+        // What the spread asks of a base's fragment, whether its part
+        // arrived and its field errors, is read from the checks the target
+        // generates; what the fragment's own definition settles, from its
+        // class.
+        let asked = || {
+            if read.base {
+                base_checks_reference(&read.fragment)
+            } else {
+                checks()
+            }
+        };
         let lens = self.fragment(&read.fragment);
         let has_errors = lens.is_none_or(|lens| lens.field_errors.is_some());
         let anchor = if read.binding.is_some() {
@@ -482,12 +493,12 @@ impl Lenses<'_> {
                 SpreadGuard::Test(test) => Some(type_test(test)),
                 SpreadGuard::Present => lens
                     .is_none_or(|lens| lens.is_present.is_some())
-                    .then(|| format!("{}.isPresent({anchor})", checks())),
+                    .then(|| format!("{}.isPresent({anchor})", asked())),
                 SpreadGuard::Satisfied => lens
                     .is_none_or(|lens| lens.satisfied.is_some())
                     .then(|| format!("{}.satisfied({anchor})", checks())),
                 SpreadGuard::NoErrors => {
-                    has_errors.then(|| format!("{}.fieldErrors({anchor}).isEmpty()", checks()))
+                    has_errors.then(|| format!("{}.fieldErrors({anchor}).isEmpty()", asked()))
                 }
             })
             .collect();
@@ -534,7 +545,7 @@ impl Lenses<'_> {
             Some(make) => statements.push(format!("{returns} {make}")),
             None if has_errors => {
                 let result = result();
-                statements.push(format!("val errors = {}.fieldErrors({anchor})", checks()));
+                statements.push(format!("val errors = {}.fieldErrors({anchor})", asked()));
                 statements.push(format!(
                     "{returns} if (errors.isEmpty()) {result}.success({fragment}({entered})) else {result}.failure(FieldErrors(errors))"
                 ));
@@ -821,20 +832,7 @@ impl Lenses<'_> {
             writer,
             "The field errors in this selection, for `@catch` and `@throwOnFieldError`.",
         );
-        let head = "fun fieldErrors(anchor: Anchor): List<FieldError>";
-        // A selection of spreads alone scans nothing of its own: the spreads
-        // keep their fragments' policies.
-        if checks.is_empty() {
-            writer.line(format!("{head} = emptyList()"));
-        } else {
-            writer.block(head, |writer| {
-                writer.line("val errors = mutableListOf<FieldError>()");
-                for check in checks {
-                    self.error_check(writer, plan, check);
-                }
-                writer.line("return errors");
-            });
-        }
+        self.field_errors_alone(writer, plan, checks);
         kdoc(
             writer,
             format!("The {noun}, or the field errors in it as a thrown `FieldErrors`."),
@@ -855,6 +853,70 @@ impl Lenses<'_> {
                 ));
             },
         );
+    }
+
+    /// `fieldErrors` itself, which a lens declares beside `throwing` and
+    /// `caught` and a base's checks declare alone.
+    fn field_errors_alone(&self, writer: &mut Writer, plan: &ReaderPlan, checks: &[ErrorCheck]) {
+        let head = "fun fieldErrors(anchor: Anchor): List<FieldError>";
+        // A selection of spreads alone scans nothing of its own: the spreads
+        // keep their fragments' policies.
+        if checks.is_empty() {
+            writer.line(format!("{head} = emptyList()"));
+            return;
+        }
+        writer.block(head, |writer| {
+            writer.line("val errors = mutableListOf<FieldError>()");
+            for check in checks {
+                self.error_check(writer, plan, check);
+            }
+            writer.line("return errors");
+        });
+    }
+
+    /// The checks the target generates for its bases' fragments, the
+    /// shared file's `Bases`: an object of each fragment's name, with
+    /// `isPresent` and `fieldErrors` as the fragment's class would declare
+    /// them had its base known that a spread asks, and an object nested in
+    /// it for each lens nested in the fragment that holds a check.
+    pub(super) fn bases_text(&self, checks: &[ReaderPlan]) -> String {
+        if checks.is_empty() {
+            return String::new();
+        }
+        let mut writer = Writer::new();
+        writer.blank();
+        writer.line("/** What this module's spreads ask of its bases' fragments: whether a deferred one has arrived, and the field errors of one a spread catches. A base generates a check only where its own documents ask for it. */");
+        writer.block("object Bases", |writer| {
+            for plan in checks {
+                self.base_checks(writer, plan);
+            }
+        });
+        writer.finish()
+    }
+
+    fn base_checks(&self, writer: &mut Writer, plan: &ReaderPlan) {
+        writer.block(format!("object {}", escape(&plan.name)), |writer| {
+            if let Some(present) = &plan.is_present {
+                kdoc(
+                    writer,
+                    "Whether the deferred part that carries this fragment has arrived.",
+                );
+                writer.line(format!(
+                    "fun isPresent(anchor: Anchor): Boolean = {}",
+                    is_present_expression(present)
+                ));
+            }
+            if let Some(errors) = &plan.field_errors {
+                kdoc(
+                    writer,
+                    "The field errors in this selection, for a spread that catches them.",
+                );
+                self.field_errors_alone(writer, plan, errors);
+            }
+            for child in &plan.nested {
+                self.base_checks(writer, child);
+            }
+        });
     }
 
     fn error_check(&self, writer: &mut Writer, plan: &ReaderPlan, check: &ErrorCheck) {
@@ -945,7 +1007,12 @@ impl Lenses<'_> {
         if lens.is_some_and(|lens| lens.field_errors.is_none()) {
             return;
         }
-        let fragment = escape(&read.fragment);
+        // A base's value: the target generates the checks it reads.
+        let fragment = if read.base {
+            base_checks_reference(&read.fragment)
+        } else {
+            escape(&read.fragment)
+        };
         let anchor = if read.binding.is_some() {
             "bound"
         } else {
@@ -1332,6 +1399,18 @@ fn load_more(writer: &mut Writer, function: &str, load: &LoadMore, slots: &str, 
 /// `isPresent`: whether the fragment's own fields have arrived, for a
 /// spread under `@defer`.
 fn is_present_function(writer: &mut Writer, checks: &[Guarded<SlotAccess>]) {
+    kdoc(
+        writer,
+        "Whether the deferred part that carries this fragment has arrived.",
+    );
+    writer.line(format!(
+        "fun isPresent(anchor: Anchor): Boolean = {}",
+        is_present_expression(checks)
+    ));
+}
+
+/// Whether every field `checks` waits for has arrived.
+fn is_present_expression(checks: &[Guarded<SlotAccess>]) -> String {
     let checks: Vec<String> = checks
         .iter()
         .map(|check| {
@@ -1342,18 +1421,18 @@ fn is_present_function(writer: &mut Writer, checks: &[Guarded<SlotAccess>]) {
             }
         })
         .collect();
-    let present = if checks.is_empty() {
+    if checks.is_empty() {
         "true".to_string()
     } else {
         checks.join(" && ")
-    };
-    kdoc(
-        writer,
-        "Whether the deferred part that carries this fragment has arrived.",
-    );
-    writer.line(format!(
-        "fun isPresent(anchor: Anchor): Boolean = {present}"
-    ));
+    }
+}
+
+/// The checks the target generates for the base's fragment `fragment`,
+/// `Bases.CharacterStatus_character`: where a spread reads what it asks of
+/// the fragment and the fragment's base could not know to generate.
+fn base_checks_reference(fragment: &str) -> String {
+    format!("Bases.{}", escape(fragment))
 }
 
 /// Writes what `body` writes inside `if` the guards select, or as it is

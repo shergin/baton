@@ -29,7 +29,7 @@ fragment HostileScalars_character on Character {
   # What the runtime's protocols give a generated type.
   hashValue: name
   # The shared enums.
-  Types: name Sites: name Guards: name AbstractSlots: name schemaDigest: name format: name transient: name
+  Types: name Sites: name Guards: name AbstractSlots: name Bases: name schemaDigest: name format: name transient: name
   # The modules, and what the generated code spells from the standard library.
   Baton: name Swift: name Set: name Result: name Optional: name String: name Int: name
   Double: name Bool: name MainActor: name Hasher: name Sendable: name

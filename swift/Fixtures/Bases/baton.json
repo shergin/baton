@@ -1,1 +1,1 @@
-{ "schema": "../../../spec/rickandmorty/schema.graphql" }
+{ "schema": "../../../spec/tests/schema.graphql" }

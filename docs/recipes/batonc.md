@@ -170,6 +170,15 @@ a file imports a base's lens from the package the base's file gives. An
 enum or an input object that only a base fragment names is the base's
 and is not generated again. A base's fragments are not listed in the
 target's report, and an operation's `fragments` names them all the same.
+
+A base generates a lens's `isPresent` and `fieldErrors` only where its
+own documents defer or catch the fragment, so when the target defers a
+base fragment, catches it, or reads the errors of a base `@inline` value
+inside one of its own, it generates those checks itself, from the
+fragment's definition, in its shared file under `Bases`, and the spread
+reads them there. What the definition itself settles, `satisfied` and
+the throwing read under `@throwOnFieldError`, is still read from the
+base's lens.
 See [the decision](../decisions/a-target-spreads-its-bases-fragments.md).
 
 A base raises these errors:
@@ -192,11 +201,6 @@ A base raises these errors:
   shared file's objects are public and named alike in every target, so
   an app cannot hold two in one package: name another `kotlin.package`
   for one of them. Every base given is checked, reached or not.
-- Not built yet, and refused at the name of the document that spreads: a
-  base fragment's spread under `@defer`, its spread under `@catch`, and a
-  base `@inline` value spread inside a value whose field errors are read.
-  The checks they need are generated on the lens only where its own
-  target asks for them.
 
 ## Diagnostics and exit codes
 

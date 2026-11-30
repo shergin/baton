@@ -39,7 +39,7 @@ fragment HostileConnection_character on Character
     # What the runtime's protocols give a generated type.
     hashValue: totalCount
     # The shared enums.
-    Sites: totalCount Guards: totalCount AbstractSlots: totalCount schemaDigest: totalCount format: totalCount transient: totalCount
+    Sites: totalCount Guards: totalCount AbstractSlots: totalCount Bases: totalCount schemaDigest: totalCount format: totalCount transient: totalCount
     # The modules, and what the generated code spells from the standard library.
     Baton: totalCount Swift: totalCount Set: totalCount Result: totalCount Optional: totalCount
     String: totalCount Int: totalCount Double: totalCount Bool: totalCount MainActor: totalCount

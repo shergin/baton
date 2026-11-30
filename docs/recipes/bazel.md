@@ -192,10 +192,9 @@ swift_library(
   a depset of the fragments files of the target and all it depends on. A
   rule of your own that stands between two targets forwards it.
 
-A base of another schema's digest, a fragment's name declared twice, a
+A base of another schema's digest, a fragment's name declared twice, or a
 Kotlin base whose shared file is in the target's package or another
-base's, or a base fragment's spread under `@defer` or `@catch`, which is
-not built yet, fails the action with an error;
+base's fails the action with an error;
 [the command's contract](batonc.md#bases) lists them all.
 
 ## `baton_check_test`

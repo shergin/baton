@@ -138,6 +138,7 @@ fragment HostileSpreads_character on Character {
   ... @alias(as: "Sites") { ...HostileSpreadTarget_character }
   ... @alias(as: "Guards") { ...HostileSpreadTarget_character }
   ... @alias(as: "AbstractSlots") { ...HostileSpreadTarget_character }
+  ... @alias(as: "Bases") { ...HostileSpreadTarget_character }
   ... @alias(as: "schemaDigest") { ...HostileSpreadTarget_character }
   ... @alias(as: "format") { ...HostileSpreadTarget_character }
   ... @alias(as: "transient") { ...HostileSpreadTarget_character }

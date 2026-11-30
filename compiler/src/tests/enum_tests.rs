@@ -173,6 +173,27 @@ fn an_enum_named_like_a_shared_enum_or_a_standard_library_type_takes_enum_after_
 }
 
 #[test]
+fn an_enum_named_like_the_shared_enum_of_base_checks_takes_enum_after_its_name() {
+    let output = emitted_against(
+        "schema { query: Query } type Query { kinds: [Bases] } enum Bases { PLAIN }",
+        "query Probe { kinds }",
+    )
+    .unwrap_or_else(|errors| panic!("{errors:?}"));
+    assert!(
+        output
+            .shared
+            .contains("nonisolated public enum BasesEnum: Baton.GeneratedEnum {"),
+        "{}",
+        output.shared
+    );
+    let swift: String = output.files.into_values().collect();
+    assert!(
+        swift.contains("public var kinds: [BasesEnum?]? { anchor.nullableEnumValues("),
+        "{swift}"
+    );
+}
+
+#[test]
 fn a_fragment_named_like_a_schema_enum_is_a_clash_the_fragment_resolves_by_renaming() {
     let (sdl, _) = schema();
     let errors = emitted_against(

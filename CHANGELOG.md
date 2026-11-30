@@ -25,13 +25,22 @@ are expected and listed without apology.
   takes `deps`, the bases' `baton_generate` targets, whose closure it
   passes as `--base`, and `module`; it writes `Baton.fragments.json` as
   the output group `fragments` and returns `BatonInfo`, and
-  `baton_check_test` takes the same `deps`. Refused for now, at the name
-  of the document that spreads: a base fragment's spread under `@defer`
-  or `@catch`, and a base `@inline` value spread inside a value whose
-  field errors are read. SwiftPM's and Gradle's plugins pass no bases
-  yet ([the decision](docs/decisions/a-target-spreads-its-bases-fragments.md),
+  `baton_check_test` takes the same `deps`. A base fragment's spread
+  under `@defer` or `@catch`, and a base `@inline` value spread inside a
+  value whose field errors are read, compile: the dependent generates
+  the `isPresent` and `fieldErrors` its own spreads ask of a base's
+  fragment, from the definition, in its shared file under `Bases`, and
+  a base generates only what its own documents ask. A target without
+  bases generates the same bytes as before. SwiftPM's and Gradle's
+  plugins pass no bases yet
+  ([the decision](docs/decisions/a-target-spreads-its-bases-fragments.md),
   [the command](docs/recipes/batonc.md#bases),
   [Bazel](docs/recipes/bazel.md)). Both runtimes.
+
+- `Bases` is a name the generated code keeps, as `Sites` and `Guards`
+  are. In Swift a schema enum named `Bases` is generated as `BasesEnum`;
+  a lens member that would hide `Bases` from a body that spells it is a
+  name error in both languages.
 
 - The report's head names its `format`, 1, and its `module`, the Swift
   module `--module` gave or, under Kotlin, the shared file's package; a

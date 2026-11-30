@@ -138,6 +138,7 @@ fragment HostileInlineSpreads_character on Character @inline @throwOnFieldError 
   ... @alias(as: "Sites") { ...HostileInlineSpreadTarget_character }
   ... @alias(as: "Guards") { ...HostileInlineSpreadTarget_character }
   ... @alias(as: "AbstractSlots") { ...HostileInlineSpreadTarget_character }
+  ... @alias(as: "Bases") { ...HostileInlineSpreadTarget_character }
   ... @alias(as: "schemaDigest") { ...HostileInlineSpreadTarget_character }
   ... @alias(as: "format") { ...HostileInlineSpreadTarget_character }
   ... @alias(as: "transient") { ...HostileInlineSpreadTarget_character }

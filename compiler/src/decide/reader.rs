@@ -51,7 +51,17 @@ pub(super) struct Readers<'a> {
     fragment_arguments: BTreeMap<String, Vec<VariablePlan>>,
     fragment_flags: BTreeMap<String, FragmentFlags>,
     fragment_conditions: BTreeMap<String, FragmentCondition>,
-    /// Fragments spread with `@defer` somewhere: their lenses get `isPresent`.
+    /// The fragments a base declares, whose lenses the target reads through
+    /// and does not generate.
+    bases: BTreeSet<String>,
+    /// The base values whose field errors the target's own values read:
+    /// those spread inside a value of its own that scans, and, since a
+    /// value's errors include those of the values it spreads, every base
+    /// value spread inside one of those.
+    asked_values: BTreeSet<String>,
+    /// Fragments the target's documents spread with `@defer` somewhere:
+    /// their lenses get `isPresent`, and a base's fragment gets it among the
+    /// checks the target generates.
     deferred_fragments: BTreeSet<String>,
     /// The fragments marked `@inline`, whose spreads build values.
     inline_fragments: BTreeSet<String>,
@@ -149,9 +159,11 @@ struct LensFacts {
 
 impl<'a> Readers<'a> {
     pub(super) fn new(plan: &Plan, naming: &'a LanguageNaming) -> Readers<'a> {
+        // What a base's own documents defer or catch is the base's to
+        // generate for: the target asks only by its own spreads.
         let mut deferred_fragments = BTreeSet::new();
         let mut caught_fragments = BTreeSet::new();
-        for fragment in &plan.fragments {
+        for fragment in plan.own_fragments() {
             collect_deferred(&fragment.reader, &mut deferred_fragments);
             collect_caught(&fragment.reader, &mut caught_fragments);
         }
@@ -160,7 +172,15 @@ impl<'a> Readers<'a> {
             collect_caught(&operation.reader, &mut caught_fragments);
         }
         let scanning_values = scanning_values(plan, &caught_fragments);
+        let asked_values = asked_values(plan, &scanning_values);
         Readers {
+            bases: plan
+                .fragments
+                .iter()
+                .filter(|fragment| fragment.base.is_some())
+                .map(|fragment| fragment.name.clone())
+                .collect(),
+            asked_values,
             fragment_arguments: plan
                 .fragments
                 .iter()
@@ -221,8 +241,45 @@ impl<'a> Readers<'a> {
         }
     }
 
+    /// The checks the target's own spreads ask of a base's fragment, which
+    /// the base cannot know of a target that depends on it: `isPresent`
+    /// when a spread defers it, `fieldErrors` when one catches it or a
+    /// value of the target's reads its errors. None when nothing asks. The
+    /// plan is the fragment's lens decided as its base decides it and cut
+    /// down to those checks: its accessors, and what its own definition
+    /// settles, are the base's.
+    pub(super) fn base_checks(&mut self, fragment: &FragmentPlan) -> Option<ReaderPlan> {
+        let presence = self.deferred_fragments.contains(&fragment.name);
+        let errors = self.caught_fragments.contains(&fragment.name)
+            || self.asked_values.contains(&fragment.name);
+        if !presence && !errors {
+            return None;
+        }
+        // Deciding the lens numbers the sites of its spreads and tells the
+        // names it would hide, which are the base's: of the sites, the
+        // checks keep those a value's errors bind a spread at.
+        let sites = self.sites.clone();
+        let duplicates = self.duplicates.len();
+        let mut checks = self.fragment_lens(fragment, errors);
+        self.duplicates.truncate(duplicates);
+        self.sites = sites;
+        keep_checks(&mut checks, presence, errors);
+        let mut bound = BTreeSet::new();
+        bound_sites(&checks, &mut bound);
+        self.sites.extend(bound);
+        Some(checks)
+    }
+
     /// A fragment's lens.
     pub(super) fn fragment(&mut self, fragment: &FragmentPlan) -> ReaderPlan {
+        let caught_spread = self.caught_fragments.contains(&fragment.name)
+            || self.scanning_values.contains(&fragment.name);
+        self.fragment_lens(fragment, caught_spread)
+    }
+
+    /// A fragment's lens, scanning for field errors when `caught_spread`
+    /// says something reads them.
+    fn fragment_lens(&mut self, fragment: &FragmentPlan, caught_spread: bool) -> ReaderPlan {
         let context = Context {
             owner: &fragment.name,
             path: &fragment.name,
@@ -230,8 +287,7 @@ impl<'a> Readers<'a> {
             arguments: &fragment.arguments,
             throws: fragment.throws_on_field_error,
             within_catch: false,
-            caught_spread: self.caught_fragments.contains(&fragment.name)
-                || self.scanning_values.contains(&fragment.name),
+            caught_spread,
             response_path: "",
             inline: fragment.inline,
         };
@@ -864,6 +920,7 @@ impl<'a> Readers<'a> {
             binding,
             guards,
             form,
+            base: self.bases.contains(fragment),
         }
     }
 
@@ -880,6 +937,80 @@ impl<'a> Readers<'a> {
         self.sites.insert(name.clone());
         name
     }
+}
+
+/// Cuts a base fragment's lens down to the checks the target generates for
+/// it: `isPresent` at its root when `presence`, `fieldErrors` at every lens
+/// when `errors`, and of the lenses nested in it those that still hold one.
+fn keep_checks(lens: &mut ReaderPlan, presence: bool, errors: bool) {
+    lens.accessors.clear();
+    lens.refetch = None;
+    lens.connection = None;
+    lens.paged = None;
+    lens.satisfied = None;
+    lens.reports_missing = false;
+    if !presence {
+        lens.is_present = None;
+    }
+    if !errors {
+        lens.field_errors = None;
+    }
+    for child in &mut lens.nested {
+        keep_checks(child, false, errors);
+    }
+    lens.nested
+        .retain(|child| child.field_errors.is_some() || !child.nested.is_empty());
+}
+
+/// The sites the checks of `lens` bind a spread at: those of the values a
+/// value's errors include.
+fn bound_sites(lens: &ReaderPlan, into: &mut BTreeSet<String>) {
+    for check in lens.field_errors.iter().flatten() {
+        let ErrorCheck::Member(lines) = check else {
+            continue;
+        };
+        for line in &lines.item {
+            if let ErrorLine::Spread(read) = line
+                && let Some(binding) = &read.binding
+            {
+                into.insert(binding.site.clone());
+            }
+        }
+    }
+    for child in &lens.nested {
+        bound_sites(child, into);
+    }
+}
+
+/// The base values whose field errors the target's own values read: each
+/// one a scanning value of the target spreads, and every base value spread
+/// inside one of those, since a value's errors include those of the values
+/// it spreads.
+fn asked_values(plan: &Plan, scanning: &BTreeSet<String>) -> BTreeSet<String> {
+    let values: BTreeMap<&str, &FragmentPlan> = plan
+        .fragments
+        .iter()
+        .filter(|fragment| fragment.inline)
+        .map(|fragment| (fragment.name.as_str(), fragment))
+        .collect();
+    let mut pending: Vec<&FragmentPlan> = plan
+        .own_fragments()
+        .filter(|fragment| fragment.inline && scanning.contains(&fragment.name))
+        .collect();
+    let mut asked = BTreeSet::new();
+    while let Some(value) = pending.pop() {
+        let mut spread = BTreeSet::new();
+        crate::pipeline::spread_names(&value.reader, &mut spread);
+        for name in spread {
+            let Some(inner) = values.get(name.as_str()) else {
+                continue;
+            };
+            if inner.base.is_some() && asked.insert(name) {
+                pending.push(inner);
+            }
+        }
+    }
+    asked
 }
 
 /// The inline fragments that scan for field errors: those with

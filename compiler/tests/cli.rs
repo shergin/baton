@@ -587,14 +587,38 @@ fn base_is_refused_by_a_command_that_does_not_take_it() {
 }
 
 #[test]
-fn a_base_fragment_spread_under_catch_fails_generate_before_anything_is_written() {
-    let (directory, schema) = two_targets("base-refused");
+fn generate_with_a_base_fragment_under_defer_and_catch_writes_the_checks_it_asks_in_the_shared_file()
+ {
+    // The test schema declares `@defer`, which the public one does not.
+    let directory = Scratch::new("base-checks");
+    std::fs::write(directory.join("Shared.graphql"), STATUS).expect("the base is written");
     std::fs::write(
-        directory.join("Caught.graphql"),
-        "query CaughtQuery { character(id: \"1\") { id ... @alias(as: \"status\") @catch { ...CharacterStatus_character } } }\n",
+        directory.join("Checked.graphql"),
+        "fragment Deferred_character on Character { name ...CharacterStatus_character @defer }\n\
+         query CheckedQuery { character(id: \"1\") { id ...Deferred_character ... @alias(as: \"status\") @catch { ...CharacterStatus_character } } }\n",
     )
     .expect("the dependent is written");
-    let output = batonc_in(
+    let schema = root()
+        .join("spec/tests/schema.graphql")
+        .to_string_lossy()
+        .into_owned();
+    let base = batonc_in(
+        &directory,
+        &[
+            "generate",
+            "--schema",
+            &schema,
+            "--module",
+            "Shared",
+            "--out",
+            "shared",
+            "--fragments",
+            "shared/fragments.json",
+            "Shared.graphql",
+        ],
+    );
+    assert!(base.status.success(), "{}", stderr(&base));
+    let generated = batonc_in(
         &directory,
         &[
             "generate",
@@ -604,16 +628,41 @@ fn a_base_fragment_spread_under_catch_fails_generate_before_anything_is_written(
             "screens",
             "--base",
             "shared/fragments.json",
-            "Caught.graphql",
+            "Checked.graphql",
         ],
     );
-    assert_eq!(output.status.code(), Some(1));
+    assert!(generated.status.success(), "{}", stderr(&generated));
+    assert_eq!(stderr(&generated), "");
+    let shared = std::fs::read_to_string(directory.join("screens/Baton.baton.swift"))
+        .expect("the shared file is written");
     assert!(
-        stderr(&output).starts_with(
-            "Caught.graphql:1:7: error: `...CharacterStatus_character` under `@catch`"
+        shared.contains(
+            "nonisolated enum Bases {\n    nonisolated enum CharacterStatus_character {\n"
         ),
-        "{}",
-        stderr(&output)
+        "{shared}"
     );
-    assert!(!directory.join("screens").exists(), "nothing is written");
+    assert!(
+        shared.contains("static func isPresent(_ anchor: Baton.Anchor) -> Bool"),
+        "{shared}"
+    );
+    assert!(
+        shared.contains("static func fieldErrors(_ anchor: Baton.Anchor) -> [Baton.FieldError]"),
+        "{shared}"
+    );
+    let swift = std::fs::read_to_string(directory.join("screens/Checked.graphql.baton.swift"))
+        .expect("the dependent's file is written");
+    assert!(
+        swift.contains(
+            "guard Bases.CharacterStatus_character.isPresent(anchor) else { return nil }"
+        ),
+        "{swift}"
+    );
+    assert!(
+        swift.contains("let errors = Bases.CharacterStatus_character.fieldErrors(anchor)"),
+        "{swift}"
+    );
+    // The base's own shared file is the base's, and asks nothing.
+    let base_shared = std::fs::read_to_string(directory.join("shared/Baton.baton.swift"))
+        .expect("the base's shared file is written");
+    assert!(!base_shared.contains("Bases"), "{base_shared}");
 }

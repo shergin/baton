@@ -1114,13 +1114,24 @@ which is not generated again. An enum or an input object that only a
 base fragment names is the base's and is not generated again either. The
 build hands a target the files of its whole closure, the schema's digest
 of each must be the target's, and a fragment's name is unique among a
-target and its bases. See
+target and its bases. What the fragment's definition settles is read from
+the base's lens; what a spread of the target asks, `isPresent` for a
+fragment it defers and `fieldErrors` for one it catches or whose errors a
+value of its own includes, to the end of a chain of values, the target
+generates from the definition in its shared file, under `Bases`, a
+reserved shared name as `Sites` and `Guards` are. What a base's own
+documents ask is the base's. See
 [the decision](decisions/a-target-spreads-its-bases-fragments.md).
 Swift: a generated file imports each base's module as
 `@_spi(Generated) import <Module>`, the module `--module` named to the
-base's `generate`, and names the base's lens bare.
+base's `generate`, and names the base's lens bare. The checks are
+`nonisolated enum Bases`, internal to the module, an enum per fragment
+and per nested lens that holds one; a schema enum named `Bases` takes
+`Enum` after its name.
 Kotlin: a generated file imports a base's lens from the package of the
-fragment's source, which the base's file gives. No two of a target and
+fragment's source, which the base's file gives. The checks are
+`object Bases`, an object per fragment and per nested lens, in the
+shared file's package. No two of a target and
 its bases declare their shared file in one package: its objects are
 public and named alike in every target, so an app would hold one class
 twice. A base of the target's package, and two bases of one package, are

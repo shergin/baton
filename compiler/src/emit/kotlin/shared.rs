@@ -59,6 +59,7 @@ pub(super) fn shared_text(
     paged: &BTreeMap<String, String>,
     converters: &Converters,
     package: Option<&str>,
+    bases: &str,
 ) -> String {
     let mut writer = Writer::new();
     writer.line("/** Interned schema types used by this module's documents. */");
@@ -271,7 +272,10 @@ pub(super) fn shared_text(
             }
         });
     }
-    let body = writer.finish();
+    // The checks generated for the bases' fragments, which the lenses'
+    // printer writes: they are a lens's checks.
+    let mut body = writer.finish();
+    body.push_str(bases);
     format!("{}{body}", header(package, &body, &[]))
 }
 

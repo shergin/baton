@@ -35,7 +35,7 @@ mutation HostileMutationVariables(
   $hasIncremental: Boolean!, $isClientOnly: Boolean!, $cacheExpiration: Boolean!, $RawResponse: Boolean!, $hash: Boolean!, $commit: Boolean!, $callAsFunction: Boolean!,
   $Op: Boolean!, $variable: Boolean!, $payload: Boolean!,
   # The shared enums.
-  $Sites: Boolean!, $AbstractSlots: Boolean!, $schemaDigest: Boolean!, $format: Boolean!, $transient: Boolean!,
+  $Sites: Boolean!, $AbstractSlots: Boolean!, $Bases: Boolean!, $schemaDigest: Boolean!, $format: Boolean!, $transient: Boolean!,
   # The modules, and what the generated code spells from the standard library.
   $Swift: Boolean!, $Set: Boolean!, $Result: Boolean!, $Optional: Boolean!, $String: Boolean!,
   $Int: Boolean!, $Double: Boolean!, $Bool: Boolean!, $MainActor: Boolean!, $Hasher: Boolean!,
@@ -111,7 +111,7 @@ mutation HostileMutationVariables(
       ... @include(if: $commit) { name } ... @include(if: $callAsFunction) { name }
       ... @include(if: $Op) { name } ... @include(if: $variable) { name } ... @include(if: $payload) { name }
       # The shared enums.
-      ... @include(if: $Sites) { name } ... @include(if: $AbstractSlots) { name }
+      ... @include(if: $Sites) { name } ... @include(if: $AbstractSlots) { name } ... @include(if: $Bases) { name }
       ... @include(if: $schemaDigest) { name } ... @include(if: $format) { name } ... @include(if: $transient) { name }
       # The modules, and what the generated code spells from the standard library.
       ... @include(if: $Swift) { name } ... @include(if: $Set) { name }

@@ -166,6 +166,15 @@ pub(super) fn shared_text(shared: &Shared) -> String {
             }
         });
     }
+    if !shared.base_checks.is_empty() {
+        writer.blank();
+        writer.doc("What this module's spreads ask of its bases' fragments: whether a deferred one has arrived, and the field errors of one a spread catches. A base generates a check only where its own documents ask for it.");
+        writer.block("nonisolated enum Bases", |writer| {
+            for checks in &shared.base_checks {
+                super::lens::base_checks(writer, checks);
+            }
+        });
+    }
     for (name, values) in &shared.enums {
         writer.blank();
         writer.doc(format!(

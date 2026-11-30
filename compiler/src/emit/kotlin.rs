@@ -122,6 +122,7 @@ impl Kotlin {
                 &paged(program),
                 &converters,
                 self.shared_package.as_deref(),
+                &lenses.bases_text(&program.shared.base_checks),
             ),
             files,
         }
@@ -141,6 +142,12 @@ impl Kotlin {
             .into_iter()
             .map(str::to_string)
             .collect();
+        // The shared file declares `Bases` only when the target generates
+        // checks for a base's fragment: a file that spells the name
+        // otherwise, as a field's, has no object to import.
+        if !program.shared.base_checks.is_empty() {
+            declared.insert("Bases".to_string());
+        }
         declared.extend(program.shared.enums.keys().map(|name| enum_type_name(name)));
         declared.extend(
             program

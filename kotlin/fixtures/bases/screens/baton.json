@@ -1,1 +1,1 @@
-{ "schema": "../../../../spec/rickandmorty/schema.graphql", "kotlin": { "package": "fixture.screens" } }
+{ "schema": "../../../../spec/tests/schema.graphql", "kotlin": { "package": "fixture.screens" } }

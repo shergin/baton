@@ -134,7 +134,7 @@ fragment HostileArguments_character on Character
   variable: {type: "Boolean", defaultValue: true},
   payload: {type: "Boolean", defaultValue: true},
   # The shared enums.
-  AbstractSlots: {type: "Boolean", defaultValue: true},
+  AbstractSlots: {type: "Boolean", defaultValue: true}, Bases: {type: "Boolean", defaultValue: true},
   schemaDigest: {type: "Boolean", defaultValue: true},
   format: {type: "Boolean", defaultValue: true},
   transient: {type: "Boolean", defaultValue: true},
@@ -221,7 +221,7 @@ fragment HostileArguments_character on Character
   ... @include(if: $callAsFunction) { name } ... @include(if: $Op) { name }
   ... @include(if: $variable) { name } ... @include(if: $payload) { name }
   # The shared enums.
-  ... @include(if: $AbstractSlots) { name } ... @include(if: $schemaDigest) { name }
+  ... @include(if: $AbstractSlots) { name } ... @include(if: $Bases) { name } ... @include(if: $schemaDigest) { name }
   ... @include(if: $format) { name } ... @include(if: $transient) { name }
   # The modules, and what the generated code spells from the standard library.
   ... @include(if: $Swift) { name } ... @include(if: $Set) { name }

@@ -76,6 +76,9 @@ impl ReaderPlan {
                     if read.binding.is_some() {
                         names.insert(Spelled::Sites);
                     }
+                    if read.asks_base() {
+                        names.insert(Spelled::Bases);
+                    }
                     if read
                         .guards
                         .iter()
@@ -133,6 +136,11 @@ impl ReaderPlan {
                             ErrorLine::Spread(read) => {
                                 if read.binding.is_some() {
                                     names.insert(Spelled::Sites);
+                                }
+                                // A value's errors include those of the
+                                // values it spreads, a base's among them.
+                                if read.base {
+                                    names.insert(Spelled::Bases);
                                 }
                                 if read
                                     .guards
@@ -508,6 +516,25 @@ pub struct SpreadRead {
     /// when anything must.
     pub guards: Vec<SpreadGuard>,
     pub form: SpreadForm,
+    /// The fragment is a base's. Its lens carries what its own definition
+    /// settles, `satisfied` and the throwing read. What a spread asks
+    /// besides, `isPresent` and `fieldErrors`, the base cannot know of a
+    /// target that depends on it, so the target generates those checks
+    /// itself and the spread reads them there.
+    pub base: bool,
+}
+
+impl SpreadRead {
+    /// Whether the spread reads a check the target generates for a base's
+    /// fragment: under `@defer`, or under a `@catch` of either target.
+    pub fn asks_base(&self) -> bool {
+        self.base
+            && (self.form == SpreadForm::Caught
+                || self
+                    .guards
+                    .iter()
+                    .any(|guard| matches!(guard, SpreadGuard::Present | SpreadGuard::NoErrors)))
+    }
 }
 
 /// A spread's arguments, bound once per owner at its site.

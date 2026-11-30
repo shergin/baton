@@ -177,6 +177,9 @@ pub enum Spelled {
     Sites,
     /// The family of the conditions `@include` and `@skip` put on selections.
     Guards,
+    /// The family of the checks the target generates for its bases'
+    /// fragments, those its own spreads ask of them.
+    Bases,
     /// The runtime's module.
     Runtime,
     /// The type a declaration is in, as its body names it.

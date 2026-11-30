@@ -26,7 +26,7 @@ fragment HostileAbstract_node on Node {
   # What the runtime's protocols give a generated type.
   hashValue: id
   # The shared enums.
-  Sites: id Guards: id schemaDigest: id format: id transient: id
+  Sites: id Bases: id Guards: id schemaDigest: id format: id transient: id
   # The modules, and what the generated code spells from the standard library.
   Baton: id Swift: id Set: id Result: id Optional: id String: id Int: id Double: id Bool: id
   MainActor: id Hasher: id Sendable: id

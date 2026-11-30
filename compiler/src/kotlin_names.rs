@@ -190,7 +190,7 @@ pub const MEMBER_NAMES: [(&str, &str); 32] = [
 /// have, the runtime's, Compose's and the standard library's types a lens
 /// or a value spells, and the shared objects. A nested class is the nearest
 /// declaration of its name to every body of the lens it is nested in.
-pub const LENS_RESERVED_NAMES: [&str; 24] = [
+pub const LENS_RESERVED_NAMES: [&str; 25] = [
     "Companion",
     "Lens",
     "Anchor",
@@ -199,6 +199,7 @@ pub const LENS_RESERVED_NAMES: [&str; 24] = [
     "AbstractSlots",
     "Guards",
     "Sites",
+    "Bases",
     "String",
     "Int",
     "Long",
@@ -455,6 +456,7 @@ impl Naming for KotlinNaming {
             Spelled::AbstractSlots => "AbstractSlots",
             Spelled::Sites => "Sites",
             Spelled::Guards => "Guards",
+            Spelled::Bases => "Bases",
             Spelled::Runtime => "baton",
             Spelled::OwnType => "Companion",
             Spelled::Data => "Data",
@@ -471,7 +473,8 @@ impl Naming for KotlinNaming {
             | Spelled::Slots
             | Spelled::AbstractSlots
             | Spelled::Sites
-            | Spelled::Guards => format!("the shared object `{name}`"),
+            | Spelled::Guards
+            | Spelled::Bases => format!("the shared object `{name}`"),
             Spelled::Runtime => format!("the runtime's package `{name}`"),
             Spelled::OwnType => format!("the companion object `{name}`"),
             Spelled::Data => format!("the operation's root lens `{name}`"),

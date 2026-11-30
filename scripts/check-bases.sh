@@ -4,7 +4,12 @@
 # (swift/Fixtures/Bases) and in Kotlin (kotlin/fixtures/bases). The base's
 # generation writes its fragments file and the dependent's names it with
 # --base; both modules and a test that reads one response through the two
-# lenses build with warnings as errors and pass. In Swift an app's file that
+# lenses build with warnings as errors and pass. The dependent also spreads
+# the base's fragments under `@defer` and under an aliased `@catch`, and a
+# value of its own under `@throwOnFieldError` spreads a value of the base
+# that spreads another; the checks these ask of the base's fragments are
+# generated in the dependent, and the tests read the test schema's recorded
+# deferred parts and field errors through them. In Swift an app's file that
 # builds the base's lens without the generated SPI fails to type-check.
 # `check-bases.sh swift` or `check-bases.sh kotlin` runs one half. Needs a
 # built compiler, the one BATON_COMPILER names or
@@ -27,10 +32,10 @@ swift_half() {
   mkdir -p Sources/Shared/Generated Sources/Screens/Generated .build/baton
   "$compiler" generate --config baton.json --module Shared \
     --out Sources/Shared/Generated --fragments .build/baton/Shared.fragments.json \
-    Sources/Shared/CharacterStatus.swift
+    Sources/Shared/CharacterStatus.swift Sources/Shared/CharacterDetails.swift
   "$compiler" generate --config baton.json --module Screens \
     --out Sources/Screens/Generated --base .build/baton/Shared.fragments.json \
-    Sources/Screens/CharacterRow.swift
+    Sources/Screens/CharacterRow.swift Sources/Screens/CharacterDetailsScreen.swift
   grep -q '^@_spi(Generated) import Shared$' Sources/Screens/Generated/*.baton.swift || {
     echo "the dependent's generated Swift does not import its base" >&2
     exit 1
@@ -41,7 +46,13 @@ swift_half() {
   env -u BATON_COMPILER swift test --skip-build
   # An app's own file imports the runtime and the base without the SPI: it
   # may not build the base's lens.
-  modules="$(env -u BATON_COMPILER swift build --show-bin-path)/Modules"
+  # SwiftPM's native build system writes the modules under `Modules/` of
+  # the products directory; Swift Build, the default of newer toolchains,
+  # beside the products.
+  modules="$(env -u BATON_COMPILER swift build --show-bin-path)"
+  if [ -d "$modules/Modules" ]; then
+    modules="$modules/Modules"
+  fi
   log=.build/baton/masked.log
   if swiftc -typecheck -swift-version 6 -I "$modules" Masked/AppBuildsALens.swift 2> "$log"; then
     echo "an app's file built the base's lens without the generated SPI" >&2
@@ -78,10 +89,12 @@ kotlin_half() {
   mkdir -p shared/build/baton screens/build/baton build/baton
   "$compiler" generate --language kotlin --config shared/baton.json \
     --out shared/build/baton --fragments build/baton/shared.fragments.json \
-    shared/src/jvmMain/kotlin/fixture/shared/CharacterStatus.kt
+    shared/src/jvmMain/kotlin/fixture/shared/CharacterStatus.kt \
+    shared/src/jvmMain/kotlin/fixture/shared/CharacterDetails.kt
   "$compiler" generate --language kotlin --config screens/baton.json \
     --out screens/build/baton --base build/baton/shared.fragments.json \
-    screens/src/jvmMain/kotlin/fixture/screens/CharacterRow.kt
+    screens/src/jvmMain/kotlin/fixture/screens/CharacterRow.kt \
+    screens/src/jvmMain/kotlin/fixture/screens/CharacterDetailsScreen.kt
   grep -q '^import fixture.shared.CharacterStatus_character$' screens/build/baton/*CharacterRow.baton.kt || {
     echo "the dependent's generated Kotlin does not import its base's lens" >&2
     exit 1
@@ -100,4 +113,4 @@ case "$halves" in
   *swift*) masked=", and an app's Swift file cannot build that lens" ;;
   *) masked="" ;;
 esac
-echo "a module spreads its base's fragment and reads it through the base's lens, in $(echo $halves | sed 's/ / and /')$masked"
+echo "a module spreads its base's fragments, plainly, deferred, caught and in a throwing value, and reads them through the base's lens, in $(echo $halves | sed 's/ / and /')$masked"

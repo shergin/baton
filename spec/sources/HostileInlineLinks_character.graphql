@@ -43,7 +43,7 @@ fragment HostileInlineLinks_character on Character @inline @throwOnFieldError {
   # What the runtime's protocols give a generated type.
   hashValue: origin { id }
   # The shared enums.
-  Types: origin { id } Sites: origin { id } Guards: origin { id } AbstractSlots: origin { id }
+  Types: origin { id } Sites: origin { id } Guards: origin { id } AbstractSlots: origin { id } Bases: origin { id }
   schemaDigest: origin { id } format: origin { id } transient: origin { id }
   # The modules, and what the generated code spells from the standard library.
   Baton: origin { id } Swift: origin { id } Set: origin { id } Result: origin { id }

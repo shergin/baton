@@ -24,9 +24,9 @@ that the app is a very large Swift and Kotlin app on Bazel with many
 modules: the fragments file, the reach, the bare lens name, `@file`
 arguments, the third refusal, and the schema types' rule withdrawn for
 the one in force. Built 2026-11-25 for the command, both emitters and
-`rules_baton`; the Decision reads as built. Not built: the checks
-generated at the spread, so the three refusals stand, and SwiftPM's and
-Gradle's wiring.
+`rules_baton`; the Decision reads as built. Built 2026-11-29 for the
+checks generated at the spread, which lift the three refusals. Not
+built: SwiftPM's and Gradle's wiring.
 
 ## Context
 
@@ -103,7 +103,7 @@ whose documents can be referenced but produce no artifacts.
   whose file names no module is an error naming `--module`.
 - Under Kotlin, no two of a target and its bases declare their shared
   file in one package. The shared file's objects, `Types`, `Slots`,
-  `Guards` and `Sites`, are public and named alike in every target, so
+  `Guards`, `Sites` and `Bases`, are public and named alike in every target, so
   two shared files in one package declare one JVM class twice and the
   app loads one of them. A base whose shared file is in the target's
   package is an error at the configuration, naming the base and the
@@ -134,16 +134,34 @@ whose documents can be referenced but produce no artifacts.
 - What a fragment's own definition settles belongs to its lens in the
   base: `satisfied` for a fragment whose required children can null it,
   the throwing read and `fieldErrors` for one under `@throwOnFieldError`.
-  What a spread asks for is generated in the target that asks, from the
-  definition: `isPresent` for a spread under `@defer`, `fieldErrors` for a
-  spread under `@catch`, the error scan of an `@inline` value spread where
-  errors are asked. These are generated today on the fragment's lens, and
-  only when the same compilation defers or catches it, which a base
-  cannot know of its dependents. Until that half is built, three spreads
-  are refused, each with an error at the name of the document that
-  spreads, not at the spread itself: a base fragment's spread under
-  `@defer`, its spread under `@catch`, and a base `@inline` value spread
-  inside a value whose field errors are read.
+  It is read from there. What a spread asks for is generated in the
+  target that asks, from the definition: `isPresent` for a base fragment
+  a spread defers, `fieldErrors` for one a spread catches or whose errors
+  a value of the target includes. A base generates these on the
+  fragment's lens only when its own documents ask for them, and cannot
+  know of its dependents. The target declares them in its own shared
+  file, in a family named `Bases`: in Swift `nonisolated enum Bases`,
+  internal to the module, with an enum per fragment and, nested in it,
+  an enum per nested lens that holds a check, the checks being
+  `@MainActor static func`; in Kotlin `object Bases` with an object per
+  fragment and per nested lens, in the shared file's package. A spread
+  reads `Bases.<Fragment>.isPresent` or `.fieldErrors` where a spread of
+  its own fragment reads the lens's.
+- Each check is decided from the base fragment's definition exactly as
+  its lens's would be: the fragment's lens is decided as its base
+  decides it and cut down to the checks asked, with no accessors. What
+  asks is the target's own documents alone; what a base's own documents
+  defer or catch is the base's to generate for and generates nothing in
+  the dependent. A value's errors include those of the values it
+  spreads, so the checks of every base value spread inside one whose
+  errors the target reads are generated too, to the end of the chain; a
+  spread with `@arguments` inside such a value binds at a site of the
+  dependent. A target without bases generates the same bytes as before,
+  and a module declares `Bases` only when it has such checks.
+- `Bases` is a reserved shared name, as `Sites` and `Guards` are: a lens
+  member that would hide `Bases` from a body that spells it is a name
+  error, as for `Sites`, and in Swift a schema enum named `Bases` is
+  generated as `BasesEnum`.
 - Each target generates the enums and input objects its own documents
   name, as before; one that only a base fragment names is the base's and
   is not generated again. Two host types for one enum remain between
@@ -183,10 +201,9 @@ whose documents can be referenced but produce no artifacts.
   ([Two runtimes, one compiler](../principles/two-runtimes-one-compiler.md)).
 - What is built: the command and both emitters, with the reach, the
   digest, name and module rules, Kotlin's rule on the shared file's
-  package and the three refusals; `deps`, `module`
-  and `BatonInfo` in `rules_baton`. What is left: the checks generated at
-  the spread, which lift the refusals; then SwiftPM's and Gradle's wiring,
-  on demand.
+  package, and the checks generated at the spread under `Bases`; `deps`,
+  `module` and `BatonInfo` in `rules_baton`. What is left: SwiftPM's and
+  Gradle's wiring, on demand.
 
 ## Evidence
 
@@ -221,9 +238,25 @@ whose documents can be referenced but produce no artifacts.
   `nonisolated public enum` in the module's shared file; `schema_digest`
   in `compiler/src/pipeline.rs` hashes the schema's files, the
   extensions, `identity` and `transient`.
-- Nothing is measured. Owed, to be recorded in `BENCHMARKS.md`: the time
-  of a compilation given N bases, and the generated bytes of a check at
-  the spread against the same check on the lens.
+- The compiler on top of `1a8b4c7`, for the checks: a lens's `isPresent` is one
+  conjunction over the fragment's own fields, and its `fieldErrors`
+  recurses through nested lenses by name and, for a lens, never into a
+  spread, while a value's includes the values it spreads
+  (`compiler/src/decide/checks.rs`, `compiler/src/decide/reader.rs`). So a
+  check of a lens is decided from its fragment's definition alone, and a
+  value's from its definition and those of the values it spreads, which
+  the dependent's compilation holds.
+- The change that builds the checks carries compiler tests for each
+  shape in both languages, and `scripts/check-bases.sh` extended to a
+  deferred spread, a caught spread and a value across two real modules,
+  in Swift and in Kotlin.
+- The generated bytes of a check at the spread against the same check on
+  the lens, Swift, 2026-11-29, in `BENCHMARKS.md`: for a fragment of two
+  scalars and a link of two, deferred and caught, the `Bases` block is
+  23 lines and 1,327 bytes against 17 lines and 1,219 bytes of
+  `isPresent` and `fieldErrors` on the lens, which carries 14 lines and
+  1,056 bytes more for `throwing` and `caught` that the block does not.
+  Owed, to be recorded there: the time of a compilation given N bases.
 
 ## Not chosen
 
@@ -250,8 +283,9 @@ whose documents can be referenced but produce no artifacts.
   types for one fragment, and the shared reader could not take the
   dependent's.
 - Every lens carrying every check always: every app would pay in
-  generated code for a spread across targets. Not measured; the third
-  reopening line names the measurement.
+  generated code for a spread across targets. One fragment's checks are
+  measured in Evidence; the third reopening line names the measurement
+  across many dependents.
 - An enum or an input object a base generated read from the base and not
   generated again, which this record first decided, with the report
   listing the schema types its target generated: when two bases of one

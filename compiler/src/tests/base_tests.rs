@@ -1,7 +1,8 @@
 //! Tests of a target that spreads its bases' fragments: what a dependent
 //! compilation reads of a base, what it reaches and checks, what it
 //! generates through a base's lens and what it leaves to the base, the
-//! spreads it refuses, and the report and fragments file a base is read
+//! checks its spreads ask of a base's fragments, which it generates
+//! itself, and the report and fragments file a base is read
 //! from.
 //!
 //! Each base here is compiled from documents as its own target and read
@@ -591,7 +592,8 @@ fn a_base_fragment_whose_required_child_can_null_it_makes_the_spread_optional() 
 }
 
 #[test]
-fn a_base_fragment_that_throws_on_field_error_makes_the_spread_throwing() {
+fn a_base_fragment_that_throws_on_field_error_spread_plainly_reads_through_the_base_s_lens_and_generates_no_check()
+ {
     let shared = base(
         BASE_PATH,
         Some("Shared"),
@@ -621,99 +623,576 @@ fn a_base_fragment_that_throws_on_field_error_makes_the_spread_throwing() {
         ),
         "{text}"
     );
+    // The throwing read is the base's lens's, so nothing is generated for it.
+    assert!(!output.shared.contains("Bases"), "{}", output.shared);
+    assert!(!text.contains("Bases"), "{text}");
 }
 
-/// The base of the refusals: a lens and a value.
-fn refusal_base() -> Base {
+const CHECKED_STATUS: &str =
+    "fragment CharacterStatus_character on Character { status species origin { name dimension } }";
+const BADGE: &str =
+    "fragment CharacterBadge_character on Character @inline { gender ...CharacterTag_character }";
+const TAG: &str = "fragment CharacterTag_character on Character @inline { type }";
+
+/// The base whose fragments a dependent asks checks of: a lens with a lens
+/// nested in it, and a value that spreads another value.
+fn checked_base() -> Base {
     base(
         BASE_PATH,
         Some("Shared"),
-        &[
-            (SHARED, "fragment Named_character on Character { name }"),
-            (
-                SHARED,
-                "fragment Value_character on Character @inline { name }",
-            ),
-        ],
+        &[(SHARED, CHECKED_STATUS), (SHARED, BADGE), (SHARED, TAG)],
     )
 }
 
-/// The refusals of `texts` over the refusal base.
-fn refusals(texts: &[(&str, &str)]) -> Vec<String> {
-    crate::decide::unbuilt_base_spreads(&plan(texts, &[refusal_base()]))
-        .into_iter()
-        .map(|spread| spread.message)
+/// A query that spreads `fragment` on a character.
+fn query_spreading(fragment: &str) -> String {
+    format!("query {fragment}Query {{ character(id: \"1\") {{ id ...{fragment} }} }}")
+}
+
+/// The Swift of `texts` spreading the fragments of the checked base.
+fn checked_swift(texts: &[(&str, &str)]) -> Output {
+    swift(&plan(texts, &[checked_base()]))
+}
+
+/// The shared enum `Bases` of the shared file `shared`, from its head to
+/// its closing brace.
+fn bases_enum(shared: &str) -> &str {
+    let start = shared
+        .find("nonisolated enum Bases {")
+        .unwrap_or_else(|| panic!("the shared file declares no `Bases`: {shared}"));
+    let end = shared[start..]
+        .find("\n}\n")
+        .unwrap_or_else(|| panic!("`Bases` is not closed: {shared}"));
+    &shared[start..start + end + 3]
+}
+
+/// The names of the constants the shared enum `Sites` of `shared` declares.
+fn sites(shared: &str) -> Vec<&str> {
+    let Some(start) = shared.find("nonisolated enum Sites {") else {
+        return Vec::new();
+    };
+    let end = shared[start..].find("\n}\n").expect("`Sites` is closed") + start;
+    shared[start..end]
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("static let "))
+        .filter_map(|line| line.split(' ').next())
         .collect()
 }
 
 #[test]
-fn a_base_fragment_spread_under_defer_is_refused_naming_it() {
-    let refused = refusals(&[(
-        SCREEN,
-        "query DeferQuery { character(id: \"1\") { id ...Named_character @defer } }",
-    )]);
+fn a_base_fragment_spread_under_defer_reads_whether_it_arrived_from_the_target_s_own_check() {
+    let row = "fragment Row_character on Character { name ...CharacterStatus_character @defer }";
+    let query = query_spreading("Row_character");
+    let output = checked_swift(&[(SCREEN, row), (SCREEN, &query)]);
+    let text = file(&output, SCREEN);
+    assert!(
+        text.contains(
+            "@MainActor public var characterStatus: CharacterStatus_character? {\n        guard Bases.CharacterStatus_character.isPresent(anchor) else { return nil }\n        return .init(anchor: anchor.entering())\n    }"
+        ),
+        "{text}"
+    );
+    // Nothing is read from the base's lens but the lens itself.
+    assert!(!text.contains("typealias"), "{text}");
     assert_eq!(
-        refused,
-        [
-            "`...Named_character` under `@defer`: `Named_character` is a base's fragment, and the check that its part arrived is generated only where its own target asks for it; a base fragment under `@defer` is not built yet"
-        ]
+        bases_enum(&output.shared),
+        "nonisolated enum Bases {\n    nonisolated enum CharacterStatus_character {\n        /// Whether the deferred part that carries this fragment has arrived.\n        @MainActor static func isPresent(_ anchor: Baton.Anchor) -> Bool { anchor.present(Slots.Character.status) && anchor.present(Slots.Character.species) && anchor.present(Slots.Character.origin) }\n    }\n}\n"
+    );
+    assert!(!text.contains("struct CharacterStatus_character"), "{text}");
+    assert!(
+        !output.shared.contains("struct CharacterStatus_character"),
+        "{}",
+        output.shared
     );
 }
 
 #[test]
-fn a_base_fragment_spread_under_an_aliased_catch_is_refused_naming_it() {
-    let refused = refusals(&[(
-        SCREEN,
-        "query CatchQuery { character(id: \"1\") { id ... @alias(as: \"named\") @catch { ...Named_character } } }",
-    )]);
+fn a_base_fragment_spread_under_an_aliased_catch_reads_its_errors_from_the_target_s_own_checks() {
+    let caught = "fragment Caught_character on Character { name ... @alias(as: \"status\") @catch { ...CharacterStatus_character } }";
+    let query = query_spreading("Caught_character");
+    let output = checked_swift(&[(SCREEN, caught), (SCREEN, &query)]);
+    let text = file(&output, SCREEN);
+    assert!(
+        text.contains(
+            "@MainActor public var status: Result<CharacterStatus_character, Baton.FieldErrors> {\n        let errors = Bases.CharacterStatus_character.fieldErrors(anchor)\n        return errors.isEmpty ? .success(.init(anchor: anchor.entering())) : .failure(.init(errors))\n    }"
+        ),
+        "{text}"
+    );
+    assert!(!text.contains("typealias"), "{text}");
+    // The lens nested in the fragment is an enum nested in its own, named
+    // as the base's nested lens is, and the fragment's check reads it there.
     assert_eq!(
-        refused,
-        [
-            "`...Named_character` under `@catch`: `Named_character` is a base's fragment, and the read of its field errors is generated only where its own target asks for it; a base fragment under `@catch` is not built yet"
-        ]
+        bases_enum(&output.shared),
+        "nonisolated enum Bases {
+    nonisolated enum CharacterStatus_character {
+        /// The field errors in this selection, for a spread that catches them.
+        @MainActor static func fieldErrors(_ anchor: Baton.Anchor) -> [Baton.FieldError] {
+            var errors: [Baton.FieldError] = []
+            anchor.collectError(Slots.Character.status, into: &errors)
+            anchor.collectError(Slots.Character.species, into: &errors)
+            anchor.collectErrors(Slots.Character.origin, within: Origin.fieldErrors, into: &errors)
+            return errors
+        }
+        nonisolated enum Origin {
+            /// The field errors in this selection, for a spread that catches them.
+            @MainActor static func fieldErrors(_ anchor: Baton.Anchor) -> [Baton.FieldError] {
+                var errors: [Baton.FieldError] = []
+                anchor.collectError(Slots.Location.name, into: &errors)
+                anchor.collectError(Slots.Location.dimension, into: &errors)
+                return errors
+            }
+        }
+    }
+}
+"
     );
 }
 
 #[test]
-fn a_base_value_spread_inside_a_value_that_reads_its_field_errors_is_refused_naming_it() {
-    let refused = refusals(&[
+fn a_base_fragment_caught_to_null_guards_on_the_target_s_own_check_of_its_errors() {
+    let caught = "fragment Caught_character on Character { name ... @alias(as: \"status\") @catch(to: NULL) { ...CharacterStatus_character } }";
+    let query = query_spreading("Caught_character");
+    let output = checked_swift(&[(SCREEN, caught), (SCREEN, &query)]);
+    let text = file(&output, SCREEN);
+    assert!(
+        text.contains(
+            "@MainActor public var status: CharacterStatus_character? {\n        guard Bases.CharacterStatus_character.fieldErrors(anchor).isEmpty else { return nil }\n        return .init(anchor: anchor.entering())\n    }"
+        ),
+        "{text}"
+    );
+    let bases = bases_enum(&output.shared);
+    assert!(bases.contains("static func fieldErrors"), "{bases}");
+    assert!(!bases.contains("isPresent"), "{bases}");
+}
+
+#[test]
+fn a_value_that_reads_its_errors_appends_those_of_a_base_value_and_of_every_base_value_it_spreads()
+{
+    let value = "fragment Value_character on Character @inline @throwOnFieldError { name ...CharacterBadge_character }";
+    let query = query_spreading("Value_character");
+    let output = checked_swift(&[(SCREEN, value), (SCREEN, &query)]);
+    let text = file(&output, SCREEN);
+    assert!(
+        text.contains(
+            "        anchor.collectError(Slots.Character.name, into: &errors)\n        do {\n            errors.append(contentsOf: Bases.CharacterBadge_character.fieldErrors(anchor))\n        }\n"
+        ),
+        "{text}"
+    );
+    assert!(!text.contains("typealias"), "{text}");
+    assert_eq!(
+        bases_enum(&output.shared),
+        "nonisolated enum Bases {
+    nonisolated enum CharacterBadge_character {
+        /// The field errors in this selection, for a spread that catches them.
+        @MainActor static func fieldErrors(_ anchor: Baton.Anchor) -> [Baton.FieldError] {
+            var errors: [Baton.FieldError] = []
+            anchor.collectError(Slots.Character.gender, into: &errors)
+            do {
+                errors.append(contentsOf: Bases.CharacterTag_character.fieldErrors(anchor))
+            }
+            return errors
+        }
+    }
+    nonisolated enum CharacterTag_character {
+        /// The field errors in this selection, for a spread that catches them.
+        @MainActor static func fieldErrors(_ anchor: Baton.Anchor) -> [Baton.FieldError] {
+            var errors: [Baton.FieldError] = []
+            anchor.collectError(Slots.Character.type, into: &errors)
+            return errors
+        }
+    }
+}
+"
+    );
+}
+
+#[test]
+fn a_deferred_base_fragment_that_bubbles_guards_on_its_arrival_here_and_its_satisfaction_in_the_base()
+ {
+    let shared = base(
+        BASE_PATH,
+        Some("Shared"),
+        &[(
+            SHARED,
+            "fragment Named_character on Character { name @required(action: NONE) }",
+        )],
+    );
+    let row = "fragment Row_character on Character { ...Named_character @defer }";
+    let query = query_spreading("Row_character");
+    let output = swift(&plan(&[(SCREEN, row), (SCREEN, &query)], &[shared]));
+    let text = file(&output, SCREEN);
+    assert!(
+        text.contains(
+            "@MainActor public var named: Named_character? {\n        typealias Fragment = Named_character\n        guard Bases.Named_character.isPresent(anchor), Fragment.satisfied(anchor) else { return nil }\n        return .init(anchor: anchor.entering())\n    }"
+        ),
+        "{text}"
+    );
+    let bases = bases_enum(&output.shared);
+    assert!(bases.contains("static func isPresent"), "{bases}");
+    assert!(!bases.contains("satisfied"), "{bases}");
+}
+
+#[test]
+fn what_a_base_s_own_documents_defer_generates_nothing_in_the_dependent() {
+    let shared = base(
+        BASE_PATH,
+        Some("Shared"),
+        &[
+            (
+                SHARED,
+                "fragment A_character on Character { name ...B_character @defer ... @alias(as: \"caught\") @catch { ...B_character } }",
+            ),
+            (SHARED, "fragment B_character on Character { status }"),
+        ],
+    );
+    let query = query_spreading("A_character");
+    let output = swift(&plan(&[(SCREEN, &query)], &[shared]));
+    assert!(!output.shared.contains("Bases"), "{}", output.shared);
+    let text = file(&output, SCREEN);
+    assert!(!text.contains("Bases"), "{text}");
+}
+
+#[test]
+fn a_target_without_bases_declares_no_bases_and_reads_its_own_checks_from_its_lenses() {
+    let texts = [
+        (SCREEN, CHECKED_STATUS),
         (
             SCREEN,
-            "fragment Own_character on Character @inline @throwOnFieldError { ...Value_character }",
+            "fragment Row_character on Character { name ...CharacterStatus_character @defer ... @alias(as: \"status\") @catch { ...CharacterStatus_character } }",
         ),
-        (
-            SCREEN,
-            "query OwnQuery { character(id: \"1\") { id ...Own_character } }",
-        ),
-    ]);
+        (SCREEN, ROW_QUERY_OF_ROW),
+    ];
+    let output = swift(&plan(&texts, &[]));
+    assert!(!output.shared.contains("Bases"), "{}", output.shared);
+    let text = file(&output, SCREEN);
+    assert!(!text.contains("Bases"), "{text}");
+    assert!(
+        text.contains("guard Fragment.isPresent(anchor) else { return nil }"),
+        "{text}"
+    );
+    assert!(
+        text.contains("let errors = Fragment.fieldErrors(anchor)"),
+        "{text}"
+    );
+}
+
+const ROW_QUERY_OF_ROW: &str = "query RowQuery { character(id: \"1\") { id ...Row_character } }";
+
+#[test]
+fn a_dependent_of_fragments_alone_declares_the_slots_its_base_checks_read() {
+    let row = "fragment Row_character on Character { name ...CharacterStatus_character @defer }";
+    let output = checked_swift(&[(SCREEN, row)]);
+    for field in ["name", "status", "species", "origin"] {
+        assert!(
+            output.shared.contains(&format!(
+                "static let {field} = Baton.Registry.slot(Types.Character, \"{field}\")"
+            )),
+            "`{field}`: {}",
+            output.shared
+        );
+    }
+    assert!(
+        bases_enum(&output.shared).contains("anchor.present(Slots.Character.status)"),
+        "{}",
+        output.shared
+    );
+}
+
+#[test]
+fn the_checks_of_a_base_lens_whose_spread_binds_arguments_allocate_no_site_in_the_dependent() {
+    let shared = base(
+        BASE_PATH,
+        Some("Shared"),
+        &[
+            (
+                SHARED,
+                "fragment Status_character on Character { status ...Origin_character @arguments(full: true) }",
+            ),
+            (
+                SHARED,
+                "fragment Origin_character on Character @argumentDefinitions(full: {type: \"Boolean\", defaultValue: false}) { origin @include(if: $full) { name } }",
+            ),
+        ],
+    );
+    let row = "fragment Row_character on Character { name ...Status_character @defer ... @alias(as: \"status\") @catch { ...Status_character } }";
+    let output = swift(&plan(
+        &[(SCREEN, row), (SCREEN, ROW_QUERY_OF_ROW)],
+        &[shared],
+    ));
+    let bases = bases_enum(&output.shared);
+    assert!(bases.contains("enum Status_character"), "{bases}");
+    assert!(!bases.contains("Origin_character"), "{bases}");
     assert_eq!(
-        refused,
+        sites(&output.shared),
+        Vec::<&str>::new(),
+        "{}",
+        output.shared
+    );
+}
+
+#[test]
+fn a_base_value_whose_errors_are_read_declares_the_site_of_its_spread_with_arguments_in_the_dependent()
+ {
+    let shared = base(
+        BASE_PATH,
+        Some("Shared"),
+        &[
+            (
+                SHARED,
+                "fragment Badge_character on Character @inline { gender ...Tag_character @arguments(full: true) }",
+            ),
+            (
+                SHARED,
+                "fragment Tag_character on Character @inline @argumentDefinitions(full: {type: \"Boolean\", defaultValue: false}) { type origin @include(if: $full) { name } }",
+            ),
+        ],
+    );
+    let value = "fragment Value_character on Character @inline @throwOnFieldError { name ...Badge_character }";
+    let query = query_spreading("Value_character");
+    let output = swift(&plan(&[(SCREEN, value), (SCREEN, &query)], &[shared]));
+    let declared = sites(&output.shared);
+    assert_eq!(declared.len(), 1, "{}", output.shared);
+    let bases = bases_enum(&output.shared);
+    assert!(
+        bases.contains(&format!("anchor.binding(Sites.{}", declared[0])),
+        "{bases}"
+    );
+    assert!(
+        bases.contains("errors.append(contentsOf: Bases.Tag_character.fieldErrors(bound))"),
+        "{bases}"
+    );
+}
+
+/// The name errors of `texts` spreading the fragments of the checked base,
+/// as they read.
+fn checked_name_errors(texts: &[(&str, &str)]) -> Vec<String> {
+    match crate::emit::swift(&plan(texts, &[checked_base()]), &config()) {
+        Ok(_) => panic!("the names are declared"),
+        Err(errors) => errors.iter().map(ToString::to_string).collect(),
+    }
+}
+
+#[test]
+fn a_field_aliased_bases_beside_a_spread_that_reads_a_base_check_is_an_error_naming_the_shared_enum()
+ {
+    let row =
+        "fragment Row_character on Character { Bases: name ...CharacterStatus_character @defer }";
+    let errors = checked_name_errors(&[(SCREEN, row), (SCREEN, ROW_QUERY_OF_ROW)]);
+    assert_eq!(
+        errors,
         [
-            "`Own_character` reads its field errors and spreads `Value_character`, a base's value, whose errors are read only where its own target asks for them; not built yet"
+            "the field `Bases` clashes with the shared enum `Bases` in the generated Swift; choose another alias"
         ]
     );
 }
 
 #[test]
-fn a_base_value_spread_where_no_errors_are_asked_compiles() {
+fn a_field_aliased_bases_where_no_body_reads_a_base_check_is_accepted() {
+    let row = "fragment Row_character on Character { Bases: name ...CharacterStatus_character }";
+    let output = checked_swift(&[(SCREEN, row), (SCREEN, ROW_QUERY_OF_ROW)]);
+    assert!(
+        file(&output, SCREEN).contains("public var Bases: String?"),
+        "{}",
+        file(&output, SCREEN)
+    );
+}
+
+#[test]
+fn a_fragment_named_bases_in_a_module_with_base_checks_is_a_clash() {
     let texts = [
         (
             SCREEN,
-            "fragment Own_character on Character @inline { ...Value_character }",
+            "fragment Bases on Character { name ...CharacterStatus_character @defer }",
         ),
         (
             SCREEN,
-            "query OwnQuery { character(id: \"1\") { id ...Own_character } }",
+            "query RowQuery { character(id: \"1\") { id ...Bases } }",
         ),
     ];
-    assert!(refusals(&texts).is_empty());
-    let output = swift(&plan(&texts, &[refusal_base()]));
-    let text = file(&output, SCREEN);
+    let errors = checked_name_errors(&texts);
+    assert_eq!(
+        errors,
+        [
+            "the fragment `Bases` clashes with the shared enum `Bases` in the generated Swift; rename the fragment"
+        ]
+    );
+}
+
+#[test]
+fn a_fragment_named_bases_in_a_module_without_base_checks_is_accepted() {
+    let texts = [
+        (
+            SCREEN,
+            "fragment Bases on Character { name ...CharacterStatus_character }",
+        ),
+        (
+            SCREEN,
+            "query RowQuery { character(id: \"1\") { id ...Bases } }",
+        ),
+    ];
+    let output = checked_swift(&texts);
+    assert!(!output.shared.contains("enum Bases"), "{}", output.shared);
+}
+
+/// The Kotlin of `texts`, with the shared file in `app.generated` and each
+/// source in the package `packages` names for it, spreading the fragments
+/// of `bases`.
+fn kotlin(texts: &[(&str, &str)], bases: &[Base], packages: &[(&str, &str)]) -> Output {
+    let (sdl, path) = schema();
+    let documents = documents(texts);
+    let mut config: Config = serde_json::from_str("{\"kotlin\": {\"package\": \"app.generated\"}}")
+        .expect("the configuration parses");
+    config.path = PathBuf::from("baton.json");
+    config.language = crate::config::Language::Kotlin;
+    let plan = compile_with_bases(&one_file(&sdl, &path), &documents, &config, bases)
+        .unwrap_or_else(|errors| panic!("the documents compile: {errors:?}"))
+        .plan;
+    let naming = crate::kotlin_names::KotlinNaming::new(&config).into();
+    let program = crate::decide::program(&plan, &naming)
+        .unwrap_or_else(|errors| panic!("the names are declared: {errors:?}"));
+    let packages = packages
+        .iter()
+        .map(|(source, package)| (source.to_string(), Some(package.to_string())))
+        .collect();
+    crate::emit::Kotlin::new(&config, packages).emit(&program)
+}
+
+/// The shared object `Bases` of the Kotlin shared file `shared`, from its
+/// head to its closing brace.
+fn kotlin_bases(shared: &str) -> &str {
+    let start = shared
+        .find("object Bases {")
+        .unwrap_or_else(|| panic!("the shared file declares no `Bases`: {shared}"));
+    let end = shared[start..]
+        .find("\n}\n")
+        .unwrap_or_else(|| panic!("`Bases` is not closed: {shared}"));
+    &shared[start..start + end + 3]
+}
+
+const KOTLIN_SCREEN: &str = "Screen.kt";
+
+/// The base of the Kotlin tests: the checked base with its shared file in
+/// `app.shared`.
+fn kotlin_checked_base() -> Base {
+    base(
+        BASE_PATH,
+        Some("app.shared"),
+        &[(SHARED, CHECKED_STATUS), (SHARED, BADGE), (SHARED, TAG)],
+    )
+}
+
+#[test]
+fn a_kotlin_target_declares_the_checks_its_spreads_ask_of_base_fragments_in_its_shared_object() {
+    let texts = [
+        (
+            KOTLIN_SCREEN,
+            "fragment Row_character on Character { name ...CharacterStatus_character @defer }",
+        ),
+        (
+            KOTLIN_SCREEN,
+            "fragment Caught_character on Character { name ... @alias(as: \"status\") @catch { ...CharacterStatus_character } }",
+        ),
+        (
+            KOTLIN_SCREEN,
+            "fragment Value_character on Character @inline @throwOnFieldError { name ...CharacterBadge_character }",
+        ),
+        (
+            KOTLIN_SCREEN,
+            "query RowQuery { character(id: \"1\") { id ...Row_character ...Caught_character ...Value_character } }",
+        ),
+    ];
+    let output = kotlin(&texts, &[kotlin_checked_base()], &[]);
+    assert_eq!(
+        kotlin_bases(&output.shared),
+        "object Bases {
+    object CharacterBadge_character {
+        /** The field errors in this selection, for a spread that catches them. */
+        fun fieldErrors(anchor: Anchor): List<FieldError> {
+            val errors = mutableListOf<FieldError>()
+            anchor.collectError(Slots.Character.gender, errors)
+            errors.addAll(Bases.CharacterTag_character.fieldErrors(anchor))
+            return errors
+        }
+    }
+    object CharacterStatus_character {
+        /** Whether the deferred part that carries this fragment has arrived. */
+        fun isPresent(anchor: Anchor): Boolean = anchor.present(Slots.Character.status) && anchor.present(Slots.Character.species) && anchor.present(Slots.Character.origin)
+        /** The field errors in this selection, for a spread that catches them. */
+        fun fieldErrors(anchor: Anchor): List<FieldError> {
+            val errors = mutableListOf<FieldError>()
+            anchor.collectError(Slots.Character.status, errors)
+            anchor.collectError(Slots.Character.species, errors)
+            anchor.collectErrors(Slots.Character.origin, Origin::fieldErrors, errors)
+            return errors
+        }
+        object Origin {
+            /** The field errors in this selection, for a spread that catches them. */
+            fun fieldErrors(anchor: Anchor): List<FieldError> {
+                val errors = mutableListOf<FieldError>()
+                anchor.collectError(Slots.Location.name, errors)
+                anchor.collectError(Slots.Location.dimension, errors)
+                return errors
+            }
+        }
+    }
+    object CharacterTag_character {
+        /** The field errors in this selection, for a spread that catches them. */
+        fun fieldErrors(anchor: Anchor): List<FieldError> {
+            val errors = mutableListOf<FieldError>()
+            anchor.collectError(Slots.Character.type, errors)
+            return errors
+        }
+    }
+}
+"
+    );
+    let text = file(&output, KOTLIN_SCREEN);
+    for read in [
+        "if (!Bases.CharacterStatus_character.isPresent(anchor)) return null",
+        "val errors = Bases.CharacterStatus_character.fieldErrors(anchor)",
+        "errors.addAll(Bases.CharacterBadge_character.fieldErrors(anchor))",
+    ] {
+        assert!(text.contains(read), "`{read}`: {text}");
+    }
+    // In the shared file's package, `Bases` needs no import.
+    assert!(!text.contains("import app.generated.Bases"), "{text}");
+}
+
+#[test]
+fn a_kotlin_file_in_another_package_than_the_shared_file_imports_its_bases() {
+    let texts = [
+        (
+            KOTLIN_SCREEN,
+            "fragment Row_character on Character { name ...CharacterStatus_character @defer }",
+        ),
+        (KOTLIN_SCREEN, ROW_QUERY_OF_ROW),
+    ];
+    let output = kotlin(
+        &texts,
+        &[kotlin_checked_base()],
+        &[(KOTLIN_SCREEN, "app.screens")],
+    );
+    let text = file(&output, KOTLIN_SCREEN);
+    assert!(text.contains("\npackage app.screens\n"), "{text}");
+    assert!(text.contains("\nimport app.generated.Bases\n"), "{text}");
     assert!(
-        text.contains("public let value: Value_character\n"),
+        text.contains("if (!Bases.CharacterStatus_character.isPresent(anchor)) return null"),
         "{text}"
     );
-    assert!(!text.contains("struct Value_character"), "{text}");
+}
+
+#[test]
+fn a_kotlin_target_without_base_checks_declares_no_bases_object() {
+    let output = kotlin(
+        &[(KOTLIN_SCREEN, ROW), (KOTLIN_SCREEN, ROW_QUERY)],
+        &[kotlin_checked_base()],
+        &[(KOTLIN_SCREEN, "app.screens")],
+    );
+    assert!(!output.shared.contains("Bases"), "{}", output.shared);
+    assert!(
+        !file(&output, KOTLIN_SCREEN).contains("Bases"),
+        "{}",
+        file(&output, KOTLIN_SCREEN)
+    );
 }
 
 const EPISODE_STATUS: &str = "fragment EpisodeStatus_episode on Episode { status }";

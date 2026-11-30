@@ -19,7 +19,7 @@ use crate::pipeline::{OperationKind, OperationPlan};
 /// these names would shadow it for the lens and everything nested in it, or
 /// not compile; an identifier a lens comes to spell unqualified joins the
 /// list in the same change.
-pub const RESERVED_TYPE_NAMES: [&str; 18] = [
+pub const RESERVED_TYPE_NAMES: [&str; 19] = [
     // Swift lets no type member take these names.
     "Type",
     "Self",
@@ -36,6 +36,7 @@ pub const RESERVED_TYPE_NAMES: [&str; 18] = [
     "AbstractSlots",
     "Sites",
     "Guards",
+    "Bases",
     // What the accessors return: a `@catch` field's `Result`, the
     // `Optional` every optional accessor's type stands for, and the
     // scalars.
@@ -110,7 +111,7 @@ pub fn type_constant(name: &str) -> String {
 /// of the same name would hide from every file: the shared enums, the
 /// modules, Swift's keywords and what the generated code spells from the
 /// standard library.
-pub const MODULE_RESERVED_NAMES: [&str; 16] = [
+pub const MODULE_RESERVED_NAMES: [&str; 17] = [
     "Swift",
     "Foundation",
     "Baton",
@@ -118,6 +119,7 @@ pub const MODULE_RESERVED_NAMES: [&str; 16] = [
     "Slots",
     "Sites",
     "Guards",
+    "Bases",
     "AbstractSlots",
     "Self",
     "Any",
@@ -361,6 +363,7 @@ impl Naming for SwiftNaming {
             Spelled::AbstractSlots => "AbstractSlots",
             Spelled::Sites => "Sites",
             Spelled::Guards => "Guards",
+            Spelled::Bases => "Bases",
             Spelled::Runtime => "Baton",
             Spelled::OwnType => "Self",
             Spelled::Data => "Data",
@@ -377,7 +380,8 @@ impl Naming for SwiftNaming {
             | Spelled::Slots
             | Spelled::AbstractSlots
             | Spelled::Sites
-            | Spelled::Guards => format!("the shared enum `{name}`"),
+            | Spelled::Guards
+            | Spelled::Bases => format!("the shared enum `{name}`"),
             Spelled::Runtime => format!("the runtime's module `{name}`"),
             Spelled::OwnType => format!("Swift's keyword `{name}`"),
             Spelled::Data => format!("the operation's root lens `{name}`"),
