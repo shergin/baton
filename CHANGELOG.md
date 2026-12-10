@@ -3,7 +3,7 @@
 Notable changes, written so a person can read them. Pre-1.0, breaking changes
 are expected and listed without apology.
 
-## Unreleased
+## 0.21.0 (Pyshka) — 2026-12-09
 
 - The floor is iOS 18 and macOS 15, down from the 26 releases, so an app
   that still supports iOS 18 adds the package. The runtime is unchanged:
