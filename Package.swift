@@ -6,7 +6,7 @@ import PackageDescription
 /// The release whose compiler bundle a package that depends on Baton
 /// downloads, and the bundle's checksum. The release workflow writes both
 /// into the release commit; empty until a release publishes a bundle.
-let compilerRelease = (version: "0.20.0", checksum: "d661dcf71274f44da553990391d54c4f5fe20752776bd3344d4b13a53af81a7e")
+let compilerRelease = (version: "0.21.0", checksum: "1969de53d141fb179884d8a718eeade4fb43b605724927f1f4b945485145aca3")
 
 /// The compiler the build plugin runs: the one `scripts/build-compiler.sh`
 /// built into this checkout, or else the bundle the release published.

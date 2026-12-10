@@ -2,6 +2,6 @@
 bundle's checksum. The release workflow writes both into the release
 commit, beside the same pair in `Package.swift`."""
 
-VERSION = "0.20.0"
+VERSION = "0.21.0"
 
-BUNDLE_SHA256 = "d661dcf71274f44da553990391d54c4f5fe20752776bd3344d4b13a53af81a7e"
+BUNDLE_SHA256 = "1969de53d141fb179884d8a718eeade4fb43b605724927f1f4b945485145aca3"
