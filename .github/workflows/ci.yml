@@ -89,11 +89,23 @@ jobs:
           disk-cache: ${{ github.workflow }}
           repository-cache: true
       - run: scripts/check-bazel.sh
-      # The same target as an adopter builds it: no BATON_COMPILER, so the
-      # extension downloads the release's bundle and the Linux variant it
-      # lists runs on this host.
+      # The same target as an adopter builds it, from the latest release's
+      # tag: no BATON_COMPILER, so the extension downloads the bundle that
+      # release published and the Linux variant it lists runs on this host.
+      # The release's rule and its bundle are the pair an adopter has; this
+      # checkout's rule may pass a flag the release's compiler does not
+      # know yet, as `--fragments` was before 0.21.0.
+      - name: The latest release's tag
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.release.outputs.tag }}
+          path: release
       - run: bazel build //:screens
-        working-directory: bazel/examples/rickandmorty
+        working-directory: release/bazel/examples/rickandmorty
 
   # The Kotlin runtime: the common module built and tested on the JVM, the
   # development target, the Kotlin emitter's goldens compiled against it,
