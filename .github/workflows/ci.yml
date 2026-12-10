@@ -205,7 +205,7 @@ jobs:
       - run: >
           swift build --target Controllers -Xswiftc -warnings-as-errors
           --sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)"
-          --triple arm64-apple-ios26.0-simulator
+          --triple arm64-apple-ios18.0-simulator
       # A framework built for distribution builds its packages with library
       # evolution, which takes no SPI protocol requirement without a default.
       # Not with warnings as errors: the macros import swift-syntax, which is
@@ -235,6 +235,25 @@ jobs:
         with:
           workspaces: compiler
           shared-key: batonc
+      - run: scripts/build-compiler.sh
+      - run: swift test
+
+  # The deployment floor is a contract as well: the suite runs on macOS 15,
+  # the oldest macOS the manifest admits and the release of iOS 18, whose
+  # Observation and Swift runtime are the floor's, not the current macOS's.
+  # Built with the newest Xcode 26 the runner holds.
+  floor-os:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: compiler
+          shared-key: batonc
+      - name: The newest Xcode 26 on the runner
+        run: echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
       - run: scripts/build-compiler.sh
       - run: swift test
 

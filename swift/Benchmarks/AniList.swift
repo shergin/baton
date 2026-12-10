@@ -173,12 +173,16 @@ func aniListBench() async throws {
     measure("one chunk's reading of five values an entry, its own scope", iterations: 20, setup: { (trackedStore, tracked) = try! aniListStore(); chunk = [tracked[1]] }) {
         withObservationTracking { if readNarrow(chunk[0]) == 42 { print("") } } onChange: {}
     }
-    await measureEach("the reading through Observations, made to its first value", iterations: 20) {
-        let (_, observed) = try! aniListStore()
-        let start = DispatchTime.now().uptimeNanoseconds
-        var iterator = Observations<Int, Never> { readList(observed) }.makeAsyncIterator()
-        _ = await iterator.next()
-        return DispatchTime.now().uptimeNanoseconds - start
+    // `Observations` is the 26 releases'; on an older device the rows that
+    // read through it are not run.
+    if #available(macOS 26, iOS 26, *) {
+        await measureEach("the reading through Observations, made to its first value", iterations: 20) {
+            let (_, observed) = try! aniListStore()
+            let start = DispatchTime.now().uptimeNanoseconds
+            var iterator = Observations<Int, Never> { readList(observed) }.makeAsyncIterator()
+            _ = await iterator.next()
+            return DispatchTime.now().uptimeNanoseconds - start
+        }
     }
     withExtendedLifetime(trackedStore) {}
 
@@ -192,7 +196,7 @@ func aniListBench() async throws {
     let saved = try Ingest.normalize(save, plan: savePlan, rootKey: Store.mutationRootKey)
     let restored = try Ingest.normalize(back, plan: savePlan, rootKey: Store.mutationRootKey)
     var flip = false
-    do {
+    if #available(macOS 26, iOS 26, *) {
         var chunkIterator = Observations<Int, Never> { readList([readings[1]]) }.makeAsyncIterator()
         _ = await chunkIterator.next()
         await measureEach("a one-field save, the commit to its chunk's reading delivered", iterations: 20) {
@@ -203,7 +207,7 @@ func aniListBench() async throws {
             return DispatchTime.now().uptimeNanoseconds - start
         }
     }
-    do {
+    if #available(macOS 26, iOS 26, *) {
         var narrowIterator = Observations<Int, Never> { readNarrow(readings[1]) }.makeAsyncIterator()
         _ = await narrowIterator.next()
         await measureEach("the same, the chunk read five values an entry", iterations: 20) {

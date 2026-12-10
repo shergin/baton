@@ -27,6 +27,7 @@ struct ListModelTests {
         return (environment, transport, retentions)
     }
 
+    @available(macOS 26, iOS 26, *)
     @Test("a model made over a store that holds every chunk has every entry in the turn it is made, with no request")
     func a_model_has_every_entry_in_the_turn_it_is_made() async throws {
         let (environment, transport, retentions) = try await filled()
@@ -40,6 +41,7 @@ struct ListModelTests {
         withExtendedLifetime(retentions) {}
     }
 
+    @available(macOS 26, iOS 26, *)
     @Test("the streams' first readings change nothing, and a save in one chunk changes the one entry it saved")
     func a_save_changes_the_one_entry_and_the_first_readings_nothing() async throws {
         let (environment, _, retentions) = try await filled()

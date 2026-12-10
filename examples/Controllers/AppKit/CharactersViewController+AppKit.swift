@@ -1,6 +1,7 @@
 #if canImport(AppKit)
 import AppKit
 import Baton
+import Observation
 
 /// A page of characters in a table. The controller watches only which rows
 /// there are; each cell watches the fields it shows, so a commit that renames
@@ -12,7 +13,6 @@ public final class CharactersViewController: NSViewController, NSTableViewDataSo
 
     private let handle: OperationHandle<CharactersQuery>
     private var retention: Retention?
-    private var observation: Task<Void, Never>?
     private var rows: [CharactersContent.Row] = []
 
     public let tableView = NSTableView()
@@ -25,10 +25,6 @@ public final class CharactersViewController: NSViewController, NSTableViewDataSo
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-
-    isolated deinit {
-        observation?.cancel()
-    }
 
     public override func loadView() {
         tableView.addTableColumn(NSTableColumn(identifier: CharacterCell.identifier))
@@ -49,12 +45,20 @@ public final class CharactersViewController: NSViewController, NSTableViewDataSo
     public override func viewDidLoad() {
         super.viewDidLoad()
         retention = handle.retain()
-        render(CharactersContent(handle.phase))
-        observation = Task { [weak self, handle] in
-            for await content in Observations({ CharactersContent(handle.phase) }) {
-                self?.render(content)
-            }
+        observe()
+    }
+
+    /// Renders what the content reads, and registers for the next change
+    /// to any of it. The first change calls the handler, which renders and
+    /// registers again in the next main-actor turn, after the commit that
+    /// made the change has ended.
+    private func observe() {
+        let content = withObservationTracking {
+            CharactersContent(handle.phase)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observe() }
         }
+        render(content)
     }
 
     private func render(_ content: CharactersContent) {
@@ -96,7 +100,9 @@ public final class CharactersViewController: NSViewController, NSTableViewDataSo
 public final class CharacterCell: NSTableCellView {
     static let identifier = NSUserInterfaceItemIdentifier("CharacterCell")
 
-    private var observation: Task<Void, Never>?
+    /// Which binding a registration belongs to: a change to a row the cell
+    /// has left finds a newer binding and registers nothing.
+    private var binding = 0
     public let nameLabel = NSTextField(labelWithString: "")
     public let detailsLabel = NSTextField(labelWithString: "")
 
@@ -119,26 +125,28 @@ public final class CharacterCell: NSTableCellView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    isolated deinit {
-        observation?.cancel()
-    }
-
     public func bind(_ character: CharacterCell_character) {
-        observation?.cancel()
-        render(CharacterCellContent(character))
-        observation = Task { [weak self] in
-            for await content in Observations({ CharacterCellContent(character) }) {
-                self?.render(content)
-            }
-        }
+        binding += 1
+        observe(character, binding: binding)
     }
 
-    /// A recycled cell stops watching the row it left before it is bound to
-    /// the next one.
+    /// A recycled cell stops following the row it left before it is bound
+    /// to the next one.
     public override func prepareForReuse() {
         super.prepareForReuse()
-        observation?.cancel()
-        observation = nil
+        binding += 1
+    }
+
+    /// Renders what the content reads, and registers for the next change
+    /// to any of it, while the cell is bound to the same row.
+    private func observe(_ character: CharacterCell_character, binding: Int) {
+        guard binding == self.binding else { return }
+        let content = withObservationTracking {
+            CharacterCellContent(character)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observe(character, binding: binding) }
+        }
+        render(content)
     }
 
     private func render(_ content: CharacterCellContent) {

@@ -20,6 +20,7 @@ struct DerivedStateTests {
         try await environment.commitPayload(TestHeaderQuery(id: "5"), Payload(json: #"{"data":{"character":{"id":"5",\#(character)}}}"#))
     }
 
+    @available(macOS 26, iOS 26, *)
     @Test func a_model_outside_views_observes_a_lens_field_through_Observations() async throws {
         let environment = Environment(transport: RecordedTransport([TestHeaderQuery.name: fixture("character-header-5")]))
         environment.log = nil
@@ -73,6 +74,7 @@ struct DerivedStateTests {
         _ = consume retention
     }
 
+    @available(macOS 26, iOS 26, *)
     @Test func a_derived_value_recomputes_once_per_commit_that_touched_what_it_read() async throws {
         let environment = Environment(transport: RecordedTransport([TestHeaderQuery.name: fixture("character-header-5")]))
         environment.log = nil
@@ -106,6 +108,64 @@ struct DerivedStateTests {
 
         model.cancel()
         _ = consume retention
+    }
+
+    @Test func a_derived_value_re_armed_through_tracking_recomputes_once_per_commit_that_touched_what_it_read() async throws {
+        let environment = Environment(transport: RecordedTransport([TestHeaderQuery.name: fixture("character-header-5")]))
+        environment.log = nil
+        let handle = environment.handle(for: TestHeaderQuery(id: "5"))
+        let retention = handle.retain()
+        await handle.settle()
+
+        let model = TrackedSummary(handle)
+        #expect(model.summaries == ["Jerry Smith (Alive)"], "the first reading is taken in the call")
+
+        try await commit(environment, #""name":"Jerry Prime","status":"Dead""#)
+        await until { model.summaries.count == 2 }
+        await wait(until: { model.summaries.count > 2 }, timeout: quiet)
+        #expect(model.summaries == ["Jerry Smith (Alive)", "Jerry Prime (Dead)"], "one commit that changes both fields recomputes once")
+
+        try await commit(environment, #""species":"Cronenberg""#)
+        let recomputed = await wait(until: { model.evaluations > 2 }, timeout: quiet)
+        #expect(!recomputed, "a commit to a field the closure did not read recomputes nothing, got \(model.summaries)")
+
+        // The registration is still live: the silence above was the species,
+        // not a model that had stopped re-arming.
+        try await commit(environment, #""name":"Jerry Smith""#)
+        await until { model.summaries.count == 3 }
+        #expect(model.summaries == ["Jerry Smith (Alive)", "Jerry Prime (Dead)", "Jerry Smith (Dead)"])
+        #expect(model.evaluations == 3)
+        _ = consume retention
+    }
+}
+
+/// A model that is not a view, in the shape the floor's releases allow:
+/// it derives its value inside `withObservationTracking` and registers
+/// again on the main actor after each change.
+@MainActor
+final class TrackedSummary {
+    private(set) var summaries: [String] = []
+    private(set) var evaluations = 0
+    private let handle: OperationHandle<TestHeaderQuery>
+
+    init(_ handle: OperationHandle<TestHeaderQuery>) {
+        self.handle = handle
+        observe()
+    }
+
+    private func observe() {
+        let summary = withObservationTracking {
+            summarize()
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observe() }
+        }
+        summaries.append(summary)
+    }
+
+    private func summarize() -> String {
+        evaluations += 1
+        guard case .ready(let data) = handle.phase, let header = data.character?.testHeader else { return "" }
+        return "\(header.name ?? "?") (\(header.status ?? "?"))"
     }
 }
 

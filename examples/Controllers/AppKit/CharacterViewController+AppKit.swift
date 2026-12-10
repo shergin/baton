@@ -1,6 +1,7 @@
 #if canImport(AppKit)
 import AppKit
 import Baton
+import Observation
 
 /// A character's detail, driven by a handle without SwiftUI. The controller
 /// holds the handle and the retention that keeps its records alive, renders
@@ -9,7 +10,6 @@ import Baton
 public final class CharacterViewController: NSViewController {
     private let handle: OperationHandle<CharacterQuery>
     private var retention: Retention?
-    private var observation: Task<Void, Never>?
 
     public let nameLabel = NSTextField(labelWithString: "")
     public let detailsLabel = NSTextField(labelWithString: "")
@@ -25,10 +25,6 @@ public final class CharacterViewController: NSViewController {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-
-    isolated deinit {
-        observation?.cancel()
-    }
 
     public override func loadView() {
         nameLabel.font = .preferredFont(forTextStyle: .largeTitle)
@@ -47,15 +43,20 @@ public final class CharacterViewController: NSViewController {
     public override func viewDidLoad() {
         super.viewDidLoad()
         retention = handle.retain()
-        // The first frame is read synchronously; the sequence then yields
-        // after each change to what the content read, starting with the
-        // current value, which renders the same thing again.
-        render(CharacterContent(handle.phase))
-        observation = Task { [weak self, handle] in
-            for await content in Observations({ CharacterContent(handle.phase) }) {
-                self?.render(content)
-            }
+        observe()
+    }
+
+    /// Renders what the content reads, and registers for the next change
+    /// to any of it. The first change calls the handler, which renders and
+    /// registers again in the next main-actor turn, after the commit that
+    /// made the change has ended.
+    private func observe() {
+        let content = withObservationTracking {
+            CharacterContent(handle.phase)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observe() }
         }
+        render(content)
     }
 
     private func render(_ content: CharacterContent) {

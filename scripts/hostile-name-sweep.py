@@ -52,7 +52,7 @@ def modules():
 
 MODULES = modules()
 ARCHITECTURE = {"arm64": "arm64", "x86_64": "x86_64"}[platform.machine()]
-TARGET = f"{ARCHITECTURE}-apple-macos26.0"
+TARGET = f"{ARCHITECTURE}-apple-macos15.0"
 
 POSITIONS = {
     "fragment": "fragment HOSTILE on Character { name }",
