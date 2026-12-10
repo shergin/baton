@@ -30,7 +30,7 @@ let compiler: Target = usesLocalCompiler
 
 let package = Package(
     name: "Baton",
-    platforms: [.iOS(.v26), .macOS(.v26)],
+    platforms: [.iOS(.v18), .macOS(.v15)],
     products: [
         .library(name: "Baton", targets: ["Baton"]),
         // The recorded and the silent transports, for an app's tests and

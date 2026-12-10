@@ -7,6 +7,11 @@ Serves [What earns a concept](../principles/what-earns-a-concept.md) and
 Reopen if a model is shown that must know a commit happened and cannot say
 what it reads, or a whole-operation derivation that the per-handle
 composition cannot keep within its budget at a measured size.
+Superseded in part on 2026-12-09 by
+[Floors at the 18 releases](floors-at-the-18-releases.md): below the 26
+releases, which have no `Observations`, a model reads through
+`withObservationTracking`, re-armed on the main actor; no signal still
+stands.
 
 ## Context
 

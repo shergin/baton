@@ -14,6 +14,7 @@ struct Entry: Equatable {
 /// A model that derives one value from every entry of a list fetched in
 /// chunks, each chunk an operation value with its handle: the shape of the
 /// derived-state recipe's whole operation.
+@available(macOS 26, iOS 26, *)
 @MainActor
 @Observable
 final class ListModel {

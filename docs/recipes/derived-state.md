@@ -3,9 +3,11 @@
 A model that is not a view sometimes wants a value computed from the
 store: a badge count over a connection, a sort of rows by a field, a flag
 over several lenses. Baton adds no API for it. A lens's fields and a
-handle's phase are observable, and `Observations`, on the 26 floor, turns
-what a closure reads into a sequence that yields when any of it changes.
-The model reads through that sequence and keeps the derived value itself.
+handle's phase are observable, and `Observations`, on the 26 releases,
+turns what a closure reads into a sequence that yields when any of it
+changes. The model reads through that sequence and keeps the derived value
+itself. Below the 26 releases the model reads the same closure through
+`withObservationTracking`, [re-armed](#below-the-26-releases).
 
 ## The shape
 
@@ -45,6 +47,48 @@ nothing it read. Spell the element type in the generic parameters, as
 above, because Swift 6.3's compiler crashes on a closure that states
 `@MainActor () -> Int` itself. The retention keeps the operation's data
 alive for the model's life, as a view's storage would.
+
+## Below the 26 releases
+
+iOS 18 to 25 and macOS 15 have no `Observations`. The model reads the
+same closure through `withObservationTracking`, which calls its handler
+once, at the first change to anything the closure read, inside the
+commit. The handler schedules the next reading on the main actor, which
+runs after the commit has ended, keeps the value and registers again:
+
+```swift
+@MainActor
+@Observable
+final class TriageBadge {
+    private(set) var open = 0
+    private let retention: Retention
+    private let handle: OperationHandle<TriageQuery>
+
+    init(environment: Environment) {
+        handle = environment.handle(for: TriageQuery())
+        retention = handle.retain()
+        observe()
+    }
+
+    private func observe() {
+        open = withObservationTracking { count() } onChange: { [weak self] in
+            Task { @MainActor in self?.observe() }
+        }
+    }
+
+    private func count() -> Int {
+        guard case .ready(let data) = handle.phase else { return 0 }
+        return data.assigned.nodes?.filter { $0.asPullRequest != nil }.count ?? 0
+    }
+}
+```
+
+It recomputes once per commit that touched what it read, after the
+commit, and not for a commit that touched nothing it read, as the
+sequence yields; `DerivedStateTests` proves it with a model of this
+shape. The first reading is taken in the initializer, so the value is
+there in the turn the model is made. The [UIKit and AppKit](uikit.md)
+controllers have the same shape.
 
 ## The same in Kotlin
 
@@ -111,7 +155,8 @@ The composition keeps the tracked work off the launch and scopes each
 change to one operation value:
 
 - One `Observations` per operation handle, so a change in one chunk
-  re-reads that chunk alone. A list fetched as chunks is one operation
+  re-reads that chunk alone, or below the 26 releases one re-armed
+  registration per handle. A list fetched as chunks is one operation
   value a chunk, and each has its own handle.
 - The first reading at launch is untracked and synchronous, taken before
   the streams start. A handle the image answers is ready in the turn it is
@@ -233,7 +278,8 @@ AniList tests under `swift/Tests/BatonAniListTests` and
 `kotlin/baton/src/jvmTest/kotlin/baton/anilist`, and `ListModelTests`
 beside each proves that the whole list is in hand in the turn the model is
 made, with no request, that the streams' first readings change nothing,
-and that a save of one entry changes that entry alone.
+and that a save of one entry changes that entry alone. The Swift model
+reads through `Observations`, so it and its tests run on the 26 releases.
 
 What the composition costs is a chunk's tracked re-read on a change. After
 a one-field save in a chunk of 500 entries, the chunk's reading arrives

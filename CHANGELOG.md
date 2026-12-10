@@ -5,6 +5,19 @@ are expected and listed without apology.
 
 ## Unreleased
 
+- The floor is iOS 18 and macOS 15, down from the 26 releases, so an app
+  that still supports iOS 18 adds the package. The runtime is unchanged:
+  it used nothing of the 26 releases. The tools floor stays Swift 6.2
+  tools (Xcode 26). `Observations` is the 26 releases', so the UIKit and
+  AppKit controllers of the recipe read through `withObservationTracking`,
+  registered again on the main actor after each change, and render once
+  per commit that touched what they read. The derived-state recipe gives
+  the same shape below the 26 releases, and CI runs the suite on macOS 15
+  ([the decision](docs/decisions/floors-at-the-18-releases.md),
+  [UIKit and AppKit](docs/recipes/uikit.md#rendering-on-change),
+  [derived state](docs/recipes/derived-state.md#below-the-26-releases)).
+  Swift.
+
 - A target spreads a fragment declared in another target, its base, in
   Relay's word. `batonc generate --base <file>`, repeatable, and the same
   on `validate`, `print` and `--check`, names a base's report or its

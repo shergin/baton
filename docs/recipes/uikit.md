@@ -59,15 +59,10 @@ it works on a property of any type, not only a view's.
 public final class CharacterViewController: UIViewController {
     private let handle: OperationHandle<CharacterQuery>
     private var retention: Retention?
-    private var observation: Task<Void, Never>?
 
     public init(environment: Environment, id: String) {
         handle = environment.handle(for: CharacterQuery(id: id))
         super.init(nibName: nil, bundle: nil)
-    }
-
-    isolated deinit {
-        observation?.cancel()
     }
 }
 ```
@@ -84,13 +79,13 @@ controller is the same, over `NSViewController`.
 ## Rendering on change
 
 The handle's `phase` is `.loading`, `.ready(data)`, or `.failed(error)`,
-and a lens's fields are observable. `Observations`, on the 26 floor, turns
-what a closure reads into a sequence that yields when any of it changes.
-What it watches is what the closure reads, and nothing else. The phase
-reads whether the data is there, not the fields in it. So the closure
-computes what the controller shows, reading every field it displays, and
-the loop only applies that value. The computation is plain Swift over the
-lens, the same on both platforms:
+and a lens's fields are observable. `withObservationTracking` runs a
+closure, registers what it read, and calls a handler at the first change
+to any of it. What it watches is what the closure reads, and nothing
+else. The phase reads whether the data is there, not the fields in it.
+So the closure computes what the controller shows, reading every field
+it displays, and the controller only applies that value. The computation
+is plain Swift over the lens, the same on both platforms:
 
 ```swift
 public enum CharacterContent: Sendable, Equatable {
@@ -126,25 +121,49 @@ The controller observes that value:
 public override func viewDidLoad() {
     super.viewDidLoad()
     retention = handle.retain()
-    render(CharacterContent(handle.phase))
-    observation = Task { [weak self, handle] in
-        for await content in Observations({ CharacterContent(handle.phase) }) {
-            self?.render(content)
-        }
+    observe()
+}
+
+private func observe() {
+    let content = withObservationTracking {
+        CharacterContent(handle.phase)
+    } onChange: { [weak self] in
+        Task { @MainActor in self?.observe() }
+    }
+    render(content)
+}
+```
+
+The handler is called once, at the first change, inside the commit and
+before the change is applied, so it does not read there. It schedules
+`observe()` on the main actor, which runs after the commit has ended,
+reads the committed values, renders, and registers again. A commit that
+renames the character renders once, even when it changes other fields
+the content read, and a commit that changes a field the controller does
+not show renders nothing. A controller that observed `handle.phase`
+alone, and read the fields in `render`, would render the first response
+and never the rename.
+
+The first frame is read in `viewDidLoad`, synchronously, so a controller
+whose data the store already holds draws it in its first frame.
+
+On the 26 releases, `Observations` is the same loop as a sequence, and a
+controller that supports nothing older may use it instead. It is not
+compiled here, since the package's floor is iOS 18 and macOS 15:
+
+```swift
+render(CharacterContent(handle.phase))
+observation = Task { [weak self, handle] in
+    for await content in Observations({ CharacterContent(handle.phase) }) {
+        self?.render(content)
     }
 }
 ```
 
-A commit that renames the character yields once, and a commit that
-changes a field the controller does not show yields nothing. A loop that
-observed `handle.phase` alone, and read the fields in its body, would
-render the first response and never the rename.
-
-The first `render` call is not redundant. `Observations` is a sequence,
-and it delivers its first value after a suspension. A controller that
-waited for it would show one blank frame, even when the store already
-holds the data. The synchronous read draws that frame from the store, and
-the sequence's first value then renders the same thing again.
+Cancel the task in the controller's `isolated deinit`. The first
+`render` is not redundant there: the sequence delivers its first value
+after a suspension, and a controller that waited for it would show one
+blank frame.
 
 `retry()` on the handle after a failed phase, `refetch()` behind a refresh
 control, and `isStale` for whether to show one, are the handle's, as they
@@ -161,22 +180,26 @@ and does not reload the table.
 ```swift
 @MainActor
 public final class CharacterCell: UITableViewCell {
-    private var observation: Task<Void, Never>?
+    private var binding = 0
 
     public func bind(_ character: CharacterCell_character) {
-        observation?.cancel()
-        render(CharacterCellContent(character))
-        observation = Task { [weak self] in
-            for await content in Observations({ CharacterCellContent(character) }) {
-                self?.render(content)
-            }
-        }
+        binding += 1
+        observe(character, binding: binding)
     }
 
     public override func prepareForReuse() {
         super.prepareForReuse()
-        observation?.cancel()
-        observation = nil
+        binding += 1
+    }
+
+    private func observe(_ character: CharacterCell_character, binding: Int) {
+        guard binding == self.binding else { return }
+        let content = withObservationTracking {
+            CharacterCellContent(character)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observe(character, binding: binding) }
+        }
+        render(content)
     }
 
     private func render(_ content: CharacterCellContent) {
@@ -189,9 +212,10 @@ public final class CharacterCell: UITableViewCell {
 ```
 
 The lens is a value over the store that reads synchronously and costs
-nothing to hold, so a bound cell renders in the call. The cell cancels
-its observation on reuse, so a recycled cell does not render the row it
-left. The AppKit cell is an `NSTableCellView` with the same `bind` and
+nothing to hold, so a bound cell renders in the call. A registration
+cannot be withdrawn, so the cell counts its bindings: a registration left
+on a row the cell no longer shows finds a newer binding when it fires,
+and stops. A recycled cell does not render the row it left. The AppKit cell is an `NSTableCellView` with the same `bind` and
 `prepareForReuse`, rendering into two labels.
 
 ## The app's lifecycle
@@ -242,8 +266,8 @@ Writes are the environment's, whatever hosts them. Call
 `try await environment.mutate(SetFavorite(id: id, favorite: true), optimistic: ...)`
 from an action, and the optimistic layer shows in the turn of the call.
 
-Nothing in the runtime imports UIKit or AppKit: `Observations` and the
-handles are Foundation and Observation.
+Nothing in the runtime imports UIKit or AppKit: `withObservationTracking`
+and the handles are Observation and Foundation.
 
 The Kotlin wiring, an Android app's process lifecycle told to the
 environment, is in [`views.md`](views.md#the-apps-lifecycle).

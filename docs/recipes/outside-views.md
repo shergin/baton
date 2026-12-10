@@ -27,7 +27,7 @@ sample's `Environment.refreshRows` does, or the operation can go in a
 |---|---|---|
 | put an operation's data in the store, for whatever reads it | `try await environment.fetch(Q(...))` | `environment.fetch(Q(...))`, a `suspend` function |
 | read what the store holds, with no request | `environment.handle(for: Q(...), fetchPolicy: .storeOnly).phase` | `environment.handle(Q(...), FetchPolicy.STORE_ONLY).phase` |
-| keep the data and follow its changes | `handle(for:)`, `retain()`, and `Observations` over what it reads | `handle(...)`, `retain()`, and `snapshotFlow` over what it reads |
+| keep the data and follow its changes | `handle(for:)`, `retain()`, and `Observations` over what it reads, or `withObservationTracking` re-armed below the 26 releases | `handle(...)`, `retain()`, and `snapshotFlow` over what it reads |
 | write | `try await environment.mutate(M(...), optimistic:)`, which returns the data | `environment.mutate(M(...), optimistic)`, which returns the data |
 
 ## Read once
@@ -75,8 +75,9 @@ retention in properties, as a view's storage does. The default policy,
 `storeOrNetwork`, sends a request only when the store cannot answer or
 the data is stale, and the data stays while the retention lives. The
 service reads the phase where it needs it, or observes what it reads: in
-Swift through `Observations`, over a lens's fields and the handle's
-phase, both `@Observable`, and in Kotlin through `snapshotFlow`, over the
+Swift through `Observations` on the 26 releases, or `withObservationTracking`
+re-armed below them, over a lens's fields and the handle's phase, both
+`@Observable`, and in Kotlin through `snapshotFlow`, over the
 same values as snapshot state. The compiled shapes are in three other
 recipes:
 

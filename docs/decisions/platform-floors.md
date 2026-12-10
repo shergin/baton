@@ -1,6 +1,8 @@
 # Floors at the 26 releases
 
-Status: accepted, 2026-10-02. Serves
+Status: superseded on the deployment floor, 2026-12-09, by
+[Floors at the 18 releases](floors-at-the-18-releases.md); the tools
+floor stands. Accepted, 2026-10-02. Serves
 [The store is the UI's state](../principles/store-is-the-ui-state.md).
 Reopen when an adopter needs an older release, or at the 1.0 review.
 

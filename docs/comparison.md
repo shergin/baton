@@ -37,7 +37,7 @@ numbers on a phone are beside it.
 | Field errors | Stored on the record. `@required`, `@catch`, `@throwOnFieldError` | Travel with the response | Stored, and a partial cache read can return them | Stored on the record. The same directives |
 | On disk | SQLite through the system's library (the bundled one on the JVM), one binary row a record. The check reads it when memory misses. Optimistic layers stay in memory | SQLite, one JSON string per record, no memory layer in front | Binary SQLite, a memory cache chained in front, with TTL and a trim | Not the runtime's job |
 | SwiftUI / Compose | `@Fragment`, `@Query`, `@Mutation`, in SwiftUI and in Compose | None. The tutorial copies the result into a view model | Experimental helpers, last released July 2024. A colocation prototype is one commit from September 2025 | React hooks |
-| Floor | The 26 releases, Swift 6.2; Android 6 (API 23), Java 21 and the current Kotlin for the Kotlin runtime | iOS 15 | Current Kotlin, and Kotlin Multiplatform | A JavaScript toolchain |
+| Floor | iOS 18 and macOS 15, Swift 6.2 tools; Android 6 (API 23), Java 21 and the current Kotlin for the Kotlin runtime | iOS 15 | Current Kotlin, and Kotlin Multiplatform | A JavaScript toolchain |
 
 ## The numbers
 
@@ -313,8 +313,8 @@ Cons:
   at launch, 64 MB unless told otherwise, not a trim of the largest
   records. The check reads the image on the main actor, and one process
   uses a file.
-- The floor is the 26 releases of Apple's platforms. Apollo iOS still
-  supports iOS 15.
+- The floor is iOS 18 and macOS 15, which Observation and Synchronization
+  set. Apollo iOS still supports iOS 15.
 - Identity is `id` unless `baton.json` names other fields for a type, a
   composite key among them, as Apollo configures key fields per type; a key
   is own scalar fields, so an entity keyed only through a link does not
@@ -568,7 +568,7 @@ with no memory layer, and it is the option on the iOS 15 floor.
 
 Apollo iOS runs on iOS 15 and has a pagination package, persisted-query
 manifests and a tutorial-shaped path into an existing UIKit or SwiftUI app
-that already thinks in view models. Baton requires the 26 releases, or
+that already thinks in view models. Baton requires iOS 18 or macOS 15, or
 Android 6 on Kotlin, and a willingness to put the fragment in the view.
 
 Identity configuration is theirs. `@typePolicy` and Kotlin's key configuration
