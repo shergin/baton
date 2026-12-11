@@ -3,6 +3,19 @@
 Notable changes, written so a person can read them. Pre-1.0, breaking changes
 are expected and listed without apology.
 
+## 0.21.1 (Perepichka) — 2026-12-10
+
+- The runtimes, the compiler and the code it generates are 0.21.0's, so an
+  app on 0.21.0 need not move. What changed is the repository's own checks.
+
+- The hostile-name sweep finds the debug build's modules under SwiftPM's
+  native build system, where a module is a file, as it does under Swift
+  Build, where it is a directory.
+
+- CI builds the Bazel example as an adopter does from the latest release's
+  tag, the rule and the compiler that release paired, where it had run
+  master's rule over the release's compiler.
+
 ## 0.21.0 (Pyshka) — 2026-12-09
 
 - The floor is iOS 18 and macOS 15, down from the 26 releases, so an app
